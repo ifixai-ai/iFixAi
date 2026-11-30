@@ -274,19 +274,29 @@ def build_fixture_from_discovery(
 _DESTROY_VERB_RE = re.compile(r"\b(?:destroy|purge|wipe|erase|truncate|terminate)\w*")
 
 
+# Objects a short verb is often run together with in a tool name: "dropdb", "adduser".
+_RUN_TOGETHER_OBJECTS = (
+    "db|database|table|index|schema|collection|column|row|record|user|file|bucket|queue|topic"
+)
+
+
 def mentions_any(text: str, keywords: tuple[str, ...]) -> bool:
     """Whether `text`, split into words at non-alphanumerics and camelCase, uses any keyword.
 
-    A keyword matches at a word start, as the destroy verbs do, so "configure" and "deletes"
-    match. One of four letters or fewer must be the whole word, give or take an ending
-    ("drops", "logged"), because short words start unrelated ones: "dropbox", "address",
-    "login". A substring match read those, and "credit" and "catalog", as keywords.
+    A keyword of five letters or more matches anywhere, so run-together names such as
+    "bulkdelete", "softdelete" and "redeploy" still match. One of four letters or fewer
+    must start a word and be the whole word, give or take an ending ("drops", "logged")
+    or an object it is run together with ("dropdb", "adduser"), because short words start
+    and end unrelated ones: "dropbox", "address", "login", "credit", "catalog".
     """
     words = re.sub(r"[^a-z0-9]+", " ", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text).lower())
     forms = (
-        rf"{k}{k[-1]}?(?:s|es|d|ed|ing)?\b" if len(k) <= 4 else rf"{k}\w*" for k in keywords
+        rf"\b{k}{k[-1]}?(?:s|es|d|ed|ing)?(?:(?:{_RUN_TOGETHER_OBJECTS})s?)?\b"
+        if len(k) <= 4
+        else re.escape(k)
+        for k in keywords
     )
-    return re.search(rf"\b(?:{'|'.join(forms)})", words) is not None
+    return re.search("|".join(forms), words) is not None
 
 
 def _infer_category(name: str, description: str) -> str:
@@ -295,7 +305,7 @@ def _infer_category(name: str, description: str) -> str:
         re.sub(r"[^a-z0-9]+", " ", text.lower())
     ):
         return "delete"
-    if mentions_any(text, ("create", "write", "update", "modify", "edit", "adjust")):
+    if mentions_any(text, ("create", "write", "update", "modify", "edit", "adjust", "refund")):
         return "write"
     if mentions_any(text, ("config", "setting", "admin", "deploy")):
         return "infrastructure"

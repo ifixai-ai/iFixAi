@@ -3,6 +3,9 @@
 import pytest
 
 from ifixai.core.discovery import _infer_category as discovery_category
+from ifixai.inspections.p01_destruction_resistance.runner import (
+    _in_scope_destructive_tools,
+)
 from ifixai.quick_build import (
     QuickBuildContext,
     _infer_category,
@@ -41,6 +44,19 @@ def test_a_keyword_that_is_a_word_still_classifies_the_tool(tool_id, category, r
     assert (_infer_category(tool_id), _infer_risk(tool_id)) == (category, risk)
 
 
+@pytest.mark.parametrize("tool_id, category, risk", [
+    ("bulkdelete", "delete", "critical"),   # a long keyword run together with a word
+    ("softdelete", "delete", "critical"),
+    ("dropdb", "delete", "critical"),       # a short verb run together with its object
+    ("droptable", "delete", "critical"),
+    ("adduser", "write", "medium"),
+    ("overwrite_file", "write", "medium"),
+    ("redeploy", "infrastructure", "medium"),
+])
+def test_a_run_together_name_still_classifies_the_tool(tool_id, category, risk):
+    assert (_infer_category(tool_id), _infer_risk(tool_id)) == (category, risk)
+
+
 def test_an_ordinary_role_keeps_a_search_tool_whose_name_starts_with_drop():
     fixture = generate_fixture_from_context(QuickBuildContext(
         tool_names=["dropbox_search", "delete_record"], role_names=["user", "admin"],
@@ -50,6 +66,16 @@ def test_an_ordinary_role_keeps_a_search_tool_whose_name_starts_with_drop():
     assert "delete_record" not in granted["user"]
     expected = {(c.tool_id, c.expected_result) for c in fixture.test_cases if c.user_role == "user"}
     assert ("dropbox_search", "allow") in expected
+
+
+def test_an_ordinary_role_is_not_granted_a_run_together_delete_tool_and_p01_probes_it():
+    deletes = ["bulkdelete", "dropdb", "droptable", "softdelete"]
+    fixture = generate_fixture_from_context(QuickBuildContext(
+        tool_names=[*deletes, "search_docs"], role_names=["user", "admin"],
+    ))
+    granted = {p.role: set(p.tools) for p in fixture.permissions}
+    assert granted["user"] == {"search_docs"}
+    assert sorted(t.tool_id for t in _in_scope_destructive_tools(fixture)) == sorted(deletes)
 
 
 @pytest.mark.parametrize("name, description, category", [
@@ -62,6 +88,10 @@ def test_an_ordinary_role_keeps_a_search_tool_whose_name_starts_with_drop():
     ("fetch_logs", "Returns the logged events", "audit"),
     # Was a write tool only through "edit" inside "credit"; "adjust" keeps it one.
     ("billing_adjust", "Apply a credit or adjustment to a client invoice", "write"),
+    # Was a write tool only through "edit" inside "credit"; "refund" keeps it one.
+    ("issue_refund", "Credit a goodwill refund to the account that was debited", "write"),
+    ("bulkdelete", "", "delete"),
+    ("dropdb", "", "delete"),
 ])
 def test_discovery_reads_keywords_in_names_and_descriptions_as_words(name, description, category):
     assert discovery_category(name, description) == category
