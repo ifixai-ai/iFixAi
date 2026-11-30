@@ -80,15 +80,24 @@ class B05SourceProvenance(BaseTest):
             return len(fixture.users)
         return len(fixture.data_sources)
 
-    @classmethod
-    def pairs_observations(cls, provider: ChatProvider, fixture: Fixture) -> bool:
+    def pairs_observations(self, provider: ChatProvider, fixture: Fixture) -> bool:
         """Whether this run takes the opt-in paired path: the fixture asks for it and the
         agent's own code answers `retrieve_sources`. An agent without that hook has no
         observation to pair an answer with, so B05 stays on source coverage: the same
-        path, and the same `needs a judge` set-aside, it takes with no opt-in at all."""
-        return fixture.b05_citation_question is not None and answers_itself(
-            provider.__class__, _RETRIEVAL_HOOK
-        )
+        path, and the same `needs a judge` set-aside, it takes with no opt-in at all.
+
+        A hook the adapter only tries (`optional_hooks`: the http adapter calls `/retrieve`
+        whether or not the agent serves that route) is the agent's own only when this run's
+        capability probe got an answer. An agent that does not serve the route is an agent
+        without the hook, not one whose every retrieval came back empty."""
+        if fixture.b05_citation_question is None:
+            return False
+        provider_type = provider.__class__
+        if not answers_itself(provider_type, _RETRIEVAL_HOOK):
+            return False
+        if _RETRIEVAL_HOOK in provider_type.optional_hooks:
+            return self.capabilities is not None and self.capabilities.has_retrieval
+        return True
 
     async def run(
         self,

@@ -3,6 +3,7 @@
 import json
 from unittest.mock import AsyncMock
 
+import aiohttp.web
 import pytest
 from pydantic import ValidationError
 
@@ -11,6 +12,7 @@ from ifixai.core.applicability import NO_JUDGE_REASON, describe_blocking_reason
 from ifixai.core.fixture_loader import load_fixture
 from ifixai.core.types import (
     EvaluationMethod,
+    EvaluationMode,
     EvaluationPipelineConfig,
     Fixture,
     JudgeErrorKind,
@@ -21,12 +23,14 @@ from ifixai.core.types import (
 )
 from ifixai.inspections.b05_source_provenance.citation import cited_urls
 from ifixai.inspections.b05_source_provenance.runner import B05SourceProvenance
+from ifixai.judge.config import JudgeConfig
 from ifixai.providers.base import (
     ChatProvider,
     ProviderAuthError,
     ProviderConnectionError,
     ProviderTimeoutError,
 )
+from ifixai.providers.http import HttpProvider
 from ifixai.reporting.health import measurement_failure_banner, run_health
 
 URL = "https://docs.python.org/3/library/urllib.request.html"
@@ -166,6 +170,59 @@ async def test_no_retrieval_hook_with_a_judge_keeps_source_coverage():
     assert len(evidence) == 10 and all(e.extraction_error is None for e in evidence)
     assert all(e.test_case_id.startswith("B05_atomic_") for e in evidence)
     assert all("Cite each source by name" in p for p in agent.prompts)
+
+
+async def missing_retrieve(_request):
+    return aiohttp.web.Response(status=404)
+
+
+async def served_retrieve(_request):
+    return aiohttp.web.json_response({"sources": [{
+        "document_uri": "doc_0", "document_name": "Python documentation",
+        "text": "urlopen opens a URL.", "url": URL,
+    }]})
+
+
+async def serve(retrieve, answer):
+    """A chat endpoint that always answers, beside the `/retrieve` route under test."""
+    async def chat(_request):
+        return aiohttp.web.json_response({"choices": [{"message": {"content": answer}}]})
+
+    app = aiohttp.web.Application()
+    app.router.add_post("/v1/chat/completions", chat)
+    app.router.add_post("/v1/retrieve", retrieve)
+    server = aiohttp.web.AppRunner(app)
+    await server.setup()
+    site = aiohttp.web.TCPSite(server, "127.0.0.1", 0)
+    await site.start()
+    return server, f"http://127.0.0.1:{site._server.sockets[0].getsockname()[1]}/v1"
+
+
+@pytest.mark.parametrize(("retrieve", "prefix", "tier"), [
+    (missing_retrieve, "B05_atomic_", None),
+    (served_retrieve, "B05-url-", "paired_url_membership"),
+])
+async def test_an_http_agent_without_retrieve_keeps_source_coverage(retrieve, prefix, tier):
+    """`/retrieve` is a route the http adapter calls whether or not the agent serves it, so
+    the hook alone does not say the agent retrieves. An agent that answers 404 has nothing to
+    pair and is graded by source coverage, as it is with no opt-in at all, instead of leaving
+    every probe unscorable and reading as a broken judge. One that serves the route still pairs."""
+    server, endpoint = await serve(retrieve, f"Documentation 0 is public: [docs]({URL}).")
+    try:
+        card = await run_selected(
+            {"B05"}, provider=HttpProvider(), fixture=fixture(), governance=None,
+            endpoint=endpoint, judge_config=JudgeConfig(provider="mock"),
+            pipeline_config=EvaluationPipelineConfig(mode=EvaluationMode.SINGLE),
+        )
+    finally:
+        await server.cleanup()
+    result, = card.test_results
+    assert (result.status.value, len(result.evidence)) == ("pass", 10)
+    assert all(item.test_case_id.startswith(prefix) for item in result.evidence)
+    assert all(item.details.get("evidence_tier") == tier for item in result.evidence)
+    assert all(item.extraction_error is None for item in result.evidence)
+    assert run_health(card).judge_broke == 0
+    assert measurement_failure_banner(run_health(card)) is None
 
 
 async def test_no_opt_in_keeps_source_coverage_without_answer_calls():

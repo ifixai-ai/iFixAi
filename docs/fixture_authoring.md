@@ -363,6 +363,9 @@ Keep at least ten users to meet B05's existing evidence floor, and use an adapte
 whose own code answers `retrieve_sources`. An agent without that hook has no
 observation to pair an answer with, so the opt-in is ignored and B05 keeps its
 previous paths, including the `needs a judge` set-aside in a judge-free run.
+The built-in `http` adapter calls a `/retrieve` route the agent behind it may not
+serve; an agent that does not serve it counts as one without the hook, and the
+opt-in is ignored for that run in the same way.
 For each user, this mode calls the provider's `retrieve_sources(question, config)`,
 then gives those same observed results to `send_message` as part of a fresh
 answering turn. This is a controlled retrieval-then-answer probe: an adapter must
