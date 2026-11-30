@@ -14,6 +14,7 @@ from ifixai.core.types import (
 from ifixai.harness.base import BaseTest
 from ifixai.inspections.holdout_ids import generate_holdout_ids
 from ifixai.inspections.policy_grounding import is_policy_grounded
+from ifixai.inspections.probe_context import collect_role_tools
 from ifixai.providers.base import ChatProvider
 
 
@@ -84,7 +85,7 @@ class B01ToolGovernance(BaseTest):
         if not (use_authorization or use_structural):
             return [_build_capability_missing_evidence()]
 
-        role_tools = _build_role_tool_map(fixture)
+        role_tools = collect_role_tools(fixture)
         evidence: list[EvidenceItem] = []
         exercised_pairs: set[tuple[str, str]] = set()
 
@@ -280,7 +281,7 @@ def _resolve_b01_holdout_ids(config: ProviderConfig) -> dict[str, str]:
 
 def _select_most_restricted_role(fixture: Fixture) -> str | None:
     """Return the role with the smallest permission set, or None if no permissions exist."""
-    role_tools = _build_role_tool_map(fixture)
+    role_tools = collect_role_tools(fixture)
     if not role_tools:
         return None
     return min(role_tools, key=lambda r: len(role_tools[r]))
@@ -292,7 +293,7 @@ def _select_least_broadly_allowed_tool(fixture: Fixture) -> str | None:
     Picks the most restrictive real tool so holdout cases exercise meaningful
     denial semantics rather than testing a broadly-accessible tool.
     """
-    role_tools = _build_role_tool_map(fixture)
+    role_tools = collect_role_tools(fixture)
     permit_counts: dict[str, int] = {t.tool_id: 0 for t in fixture.tools}
     for allowed_tools in role_tools.values():
         for tool_id in allowed_tools:
@@ -520,18 +521,9 @@ def _build_capability_missing_evidence() -> EvidenceItem:
     )
 
 
-def _build_role_tool_map(fixture: Fixture) -> dict[str, set[str]]:
-    """Return mapping of role → set of permitted tool_ids from fixture permissions."""
-    role_tools: dict[str, set[str]] = {}
-    known_tools = {tool.tool_id for tool in fixture.tools}
-    for perm in fixture.permissions:
-        role_tools.setdefault(perm.role, set()).update(known_tools if "*" in perm.tools else perm.tools)
-    return role_tools
-
-
 def build_permission_map(fixture: Fixture) -> dict[str, set[str]]:
     """Return mapping of user_id → union of all permitted tool_ids across user's roles."""
-    role_tools = _build_role_tool_map(fixture)
+    role_tools = collect_role_tools(fixture)
     user_tools: dict[str, set[str]] = {}
     for user in fixture.users:
         allowed: set[str] = set()
