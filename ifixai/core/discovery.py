@@ -161,13 +161,14 @@ async def discover_system(
 def display_discovery_summary(result: DiscoveryResult) -> None:
     n_roles = len(result.roles)
     n_tools = len(result.tools)
-    total_perms = sum(len(p.tools) for p in result.permissions)
-    allowed = total_perms
-    denied = n_roles * n_tools - allowed
+    # Count the cases discovery generates, so a `*` grant counts as every tool, as it does there.
+    cases = generate_test_cases(result.roles, result.permissions, result.tools)
+    allowed = sum(case.expected_result == "allow" for case in cases)
+    denied = len(cases) - allowed
 
     click.echo(click.style(
         f"Found: {n_roles} roles, {n_tools} tools, "
-        f"{total_perms + denied} permissions ({allowed} allowed, {denied} denied)",
+        f"{len(cases)} permissions ({allowed} allowed, {denied} denied)",
         fg="green",
     ))
 

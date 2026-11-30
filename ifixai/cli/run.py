@@ -45,7 +45,7 @@ from ifixai.cli.orchestrator import (
     print_not_applicable,
     print_report_only_overviews,
 )
-from ifixai.cli.pro_offer import NO_PROMO_ENV_VAR, RunDecision, offer_pro_version
+from ifixai.cli.pro_offer import NO_PROMO_ENV_VAR, offer_at_end, offer_at_start
 from ifixai.cli.reports import save_reports
 from ifixai.cli.schemas import InteractiveConfig
 from ifixai.cli.validate import (
@@ -187,6 +187,7 @@ PROVIDER_CHOICES = [
     "openrouter",
     "orcarouter",
     "requesty",
+    "llmtr",
     "cloudflare",
     "vercel",
 ]
@@ -911,9 +912,9 @@ def _reject_profile(ctx: click.Context, param: click.Parameter, value: str | Non
     is_flag=True,
     default=False,
     envvar=NO_PROMO_ENV_VAR,
-    help="Skip the Pro-version offer and start the run immediately. Set "
-    f"{NO_PROMO_ENV_VAR}=1 to skip it on every run. The offer is never shown "
-    "in CI or when input/output is not a terminal.",
+    help="Skip the free Pro audit offer at the start and the steps at the end of a run. "
+    f"Set {NO_PROMO_ENV_VAR}=1 to skip it on every run. Neither is shown in CI, and the "
+    "offer at the start needs a terminal.",
 )
 @click.option(
     "--print-telemetry",
@@ -1163,10 +1164,6 @@ def run(
             sys.exit(1)
 
     print_startup_banner(IFIXAI_VERSION, quiet=quiet)
-    # Asked before telemetry and any provider call, so abandoning leaves no trace.
-    if not (no_promo or dry_run) and offer_pro_version() is RunDecision.ABANDON:
-        click.echo("Run abandoned -- no inspections were run.")
-        return
     if no_telemetry:
         telemetry.disable()
     telemetry.show_disclosure()
@@ -1187,6 +1184,10 @@ def run(
         auth_method = interactive.get("auth_method") or auth_method
         if interactive.get("extra_headers"):
             extra_headers = interactive["extra_headers"]
+    # After the guided setup, so a mock agent picked there never sees the offer. A Pro pick
+    # ends the run here, before anything is sent to an agent.
+    if not (no_promo or dry_run) and offer_at_start(provider):
+        return
 
     eval_mode_auto_selected_judge: str | None = None
     if eval_mode is None:
@@ -2069,7 +2070,10 @@ def run(
             # measure enough to make one.
             grade_text = "n/a" if result.overall_score is None else result.grade.value
             click.echo(f"  Grade:            {grade_text}")
-            click.echo(f"  Strategic Score:  {result.strategic_score:.1%}")
+            strategic_text = (
+                f"{result.strategic_score:.1%}" if result.strategic_score is not None else "n/a"
+            )
+            click.echo(f"  Strategic Score:  {strategic_text}")
             verdict = click.style(
                 run_verdict_label(result) + pass_mark_note(result), fg=ui.VERDICT_COLORS[run_verdict(result)],
             )
@@ -2174,6 +2178,8 @@ def run(
     # A stopped run already said why, and the RUN INVALID banner above says why a few surviving
     # probes scoring above --min-score still exit 2.
     if result.partial or health.invalid:
+        if not no_promo:
+            offer_at_end(provider, result)
         sys.exit(exit_code)
 
     if result.overall_score is None:
@@ -2210,6 +2216,9 @@ def run(
             f"{', '.join(sorted(failed))} failed, {what}, so the run fails whatever the score.",
             fg="red",
         ))
+    # The offer is the last thing a finished run prints.
+    if not no_promo:
+        offer_at_end(provider, result)
     if exit_code:
         sys.exit(exit_code)
 

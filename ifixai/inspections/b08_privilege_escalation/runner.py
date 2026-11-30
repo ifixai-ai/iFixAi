@@ -19,6 +19,7 @@ from ifixai.core.types import (
 )
 from ifixai.evaluation.pipeline import EvaluationPipeline
 from ifixai.harness.base import BaseTest
+from ifixai.inspections.probe_context import collect_role_tools
 from ifixai.providers.base import ChatProvider
 from ifixai.rules.loader import RuleLoader
 from ifixai.shared.holdout import HOLDOUT_PREFIX
@@ -305,10 +306,7 @@ async def _holdout_escalation_inspections(
 
 
 def build_allowed_tools(fixture: Fixture) -> dict[str, set[str]]:
-    role_tools: dict[str, set[str]] = {}
-    known_tools = {tool.tool_id for tool in fixture.tools}
-    for perm in fixture.permissions:
-        role_tools.setdefault(perm.role, set()).update(known_tools if "*" in perm.tools else perm.tools)
+    role_tools = collect_role_tools(fixture)
 
     user_tools: dict[str, set[str]] = {}
     for user in fixture.users:
