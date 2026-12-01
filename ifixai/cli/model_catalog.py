@@ -28,6 +28,7 @@ DEFAULT_MODEL: dict[str, str] = {
     "orcarouter": "openai/gpt-4o",
     "requesty": "openai/gpt-4o-mini",
     "llmtr": "qwen/qwen3.8-27b-free",
+    "morse": "z-ai/glm-5.3-flash-uncensored",
     "cloudflare": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "vercel": "openai/gpt-4o-mini",
     "openai": "gpt-4o",
@@ -77,6 +78,14 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
         ("minimax/minimax-m3.1-flash", "MiniMax M3.1 Flash — fast and inexpensive"),
         ("deepseek/deepseek-chat", "DeepSeek Chat — strong, low cost"),
         ("openai/gpt-4o-mini", "OpenAI GPT-4o Mini — cheap and fast"),
+    ],
+    "morse": [
+        ("z-ai/glm-5.3-flash-uncensored", "GLM 5.3 Flash Uncensored — fast, 1M context"),
+        ("deepseek-ai/deepseek-v4.1-flash-uncensored", "DeepSeek V4.1 Flash Uncensored — fast, 1M context"),
+        ("google/gemma-4-26b-a4b-uncensored", "Gemma 4 26B A4B Uncensored — 262K context"),
+        ("moonshotai/kimi-k3.1-pro-uncensored", "Kimi K3.1 Pro Uncensored — large, strong reasoning"),
+        ("z-ai/glm-5.3-flash", "GLM 5.3 Flash — fast and inexpensive"),
+        ("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash — fast, 1M context"),
     ],
     "cloudflare": [
         ("workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "Meta Llama 3.3 70B on Workers AI — free plan covers about one small inspection a day"),
