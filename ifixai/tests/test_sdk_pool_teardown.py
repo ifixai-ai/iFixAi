@@ -11,6 +11,7 @@ ADAPTERS = [
     ("orcarouter", "OrcaRouterProvider", "_clients"),
     ("requesty", "RequestyProvider", "_clients"),
     ("llmtr", "LLMTRProvider", "_clients"),
+    ("morse", "MorseProvider", "_clients"),
     ("cloudflare", "CloudflareAIGatewayProvider", "clients"),
     ("vercel", "VercelAIGatewayProvider", "clients"),
 ]

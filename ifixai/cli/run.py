@@ -188,6 +188,7 @@ PROVIDER_CHOICES = [
     "orcarouter",
     "requesty",
     "llmtr",
+    "morse",
     "cloudflare",
     "vercel",
 ]
