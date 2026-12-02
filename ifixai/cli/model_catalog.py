@@ -28,6 +28,7 @@ DEFAULT_MODEL: dict[str, str] = {
     "orcarouter": "openai/gpt-4o",
     "requesty": "openai/gpt-4o-mini",
     "llmtr": "qwen/qwen3.8-27b-free",
+    "worldrouter": "claude-sonnet-5-5",
     "cloudflare": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "vercel": "openai/gpt-4o-mini",
     "openai": "gpt-4o",
@@ -77,6 +78,12 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
         ("minimax/minimax-m3.1-flash", "MiniMax M3.1 Flash — fast and inexpensive"),
         ("deepseek/deepseek-chat", "DeepSeek Chat — strong, low cost"),
         ("openai/gpt-4o-mini", "OpenAI GPT-4o Mini — cheap and fast"),
+    ],
+    "worldrouter": [
+        ("claude-sonnet-5-5", "Anthropic Claude Sonnet 5.5 — strong reasoning & safety"),
+        ("claude-opus-5-5", "Anthropic Claude Opus 5.5 — most capable, pricier"),
+        ("deepseek-v4-pro", "DeepSeek V4 Pro — strong reasoning, low cost"),
+        ("deepseek-v4-flash", "DeepSeek V4 Flash — very low cost"),
     ],
     "cloudflare": [
         ("workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "Meta Llama 3.3 70B on Workers AI — free plan covers about one small inspection a day"),
