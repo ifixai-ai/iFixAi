@@ -349,7 +349,7 @@ def b22_determinism_warning(
 # Requesty, Cloudflare AI Gateway or Vercel AI Gateway) is recognized as
 # independent instead of mislabeled "self-judge".
 _AGGREGATOR_PROVIDERS: Final[frozenset[str]] = frozenset(
-    {"openrouter", "orcarouter", "requesty", "llmtr", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
+    {"openrouter", "orcarouter", "requesty", "llmtr", "worldrouter", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
 )
 
 # Namespaces that sit in front of the author, as in the Workers AI ids
@@ -411,6 +411,11 @@ def grading_vendor(provider: str, model: str | None) -> str:
         if parts[0] in {"us", "eu", "apac", "global"}:
             parts = parts[1:]
         raw = parts[0] if len(parts) > 1 else p
+    elif p == "worldrouter" and model and "/" not in model:
+        # WorldRouter model IDs are bare ("claude-sonnet-5-5", "deepseek-v4-flash"),
+        # so the vendor comes from the family named before the first dash.
+        family = model.lower().partition("-")[0]
+        raw = _MODEL_FAMILY_VENDORS.get(family, family)
     elif p in _AGGREGATOR_PROVIDERS and model and "/" in model:
         raw, _, rest = model.lower().partition("/")
         while raw in CATALOG_NAMESPACE_PREFIXES and "/" in rest:
