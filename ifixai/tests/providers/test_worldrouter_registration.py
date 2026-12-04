@@ -56,7 +56,7 @@ def test_the_wizard_offers_the_gateway_with_a_description() -> None:
 
 def test_the_wizard_default_is_the_adapter_default() -> None:
     assert default_model("worldrouter") == DEFAULT_MODEL
-    assert DEFAULT_MODEL == "claude-sonnet-5-5"
+    assert DEFAULT_MODEL == "claude-opus-5-5:value-lite"
 
 
 def test_every_suggested_model_is_a_bare_model_id() -> None:
@@ -78,6 +78,7 @@ def test_missing_and_present_keys_are_explained(monkeypatch) -> None:
 
 def test_grading_uses_the_model_family_of_a_bare_id() -> None:
     assert grading_vendor("worldrouter", "claude-sonnet-5-5") == "anthropic"
+    assert grading_vendor("worldrouter", "claude-opus-5-5:value-lite") == "anthropic"
     assert grading_vendor("worldrouter", "gemini-4-neon") == "google"
     assert grading_vendor("worldrouter", "gpt-5.5") == "openai"
     assert grading_vendor("worldrouter", "deepseek-v4-flash") == "deepseek"

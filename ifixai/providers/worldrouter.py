@@ -20,7 +20,7 @@ from ifixai.providers.base import (
 )
 from ifixai.providers.client_pool import close_cached_clients
 
-DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_MODEL = "claude-opus-5-5:value-lite"
 DEFAULT_BASE_URL = "https://inference-api.worldrouter.ai/v1"
 # Hard ceiling on max_tokens for WorldRouter calls. Per-call ``config.max_tokens``
 # is clamped to this value; unset config falls through to the ceiling. Prevents
