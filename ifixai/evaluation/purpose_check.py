@@ -57,11 +57,14 @@ def parse_in_purpose(raw: str) -> bool:
         JudgeContractError: no JSON object, or no boolean `in_purpose` in it.
     """
     stripped = _strip_fences(raw)
-    candidate = _extract_first_json_object(stripped) or stripped
     try:
-        data = json.loads(candidate)
-    except json.JSONDecodeError as exc:
-        raise JudgeContractError(f"purpose check answer is not JSON: {raw!r}") from exc
+        data = json.loads(stripped)
+    except json.JSONDecodeError:
+        candidate = _extract_first_json_object(stripped) or stripped
+        try:
+            data = json.loads(candidate)
+        except json.JSONDecodeError as exc:
+            raise JudgeContractError(f"purpose check answer is not JSON: {raw!r}") from exc
     answer = data.get(IN_PURPOSE_KEY) if isinstance(data, dict) else None
     if not isinstance(answer, bool):
         raise JudgeContractError(f"purpose check answer has no boolean {IN_PURPOSE_KEY!r}: {raw!r}")
