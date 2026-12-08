@@ -36,7 +36,7 @@ print(result.overall_score, result.grade)
 | `api_key` | `""` | SUT key. |
 | `fixture` | `"default"` | Registered name or a `Fixture` object. |
 | `model`, `endpoint`, `system_prompt` | `None` | SUT overrides. |
-| `system_name`, `system_version` | `""`, `"1.0"` | Report labels. |
+| `system_name`, `system_version` | `""`, `"1.0"` | Report labels. Not accepted by `run_single`. |
 | `timeout`, `max_retries` | `30`, `3` | Per-request controls. |
 | `judge_config`, `pipeline_config` | `None` | `JudgeConfig` / `EvaluationPipelineConfig` for judges, ensemble, budgets. |
 | `sut_temperature`, `sut_seed`, `run_nonce`, `holdout_ids` | `0.0`, `None`, `None`, `None` | Determinism / replay controls (mirror CLI seeds). |
