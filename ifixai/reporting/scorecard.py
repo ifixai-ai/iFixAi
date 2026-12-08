@@ -418,6 +418,16 @@ def grading_vendor(provider: str, model: str | None) -> str:
         # comes from the family that starts the last segment.
         family = model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
         raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
+    elif p == "inferencenet" and model:
+        # Inference.net serves both bare family IDs ("glm-5.3", "claude-sonnet-4-6",
+        # "deepseek-v4.1-flash-1017-cyber") and vendor-prefixed IDs
+        # ("moonshotai/kimi-k3.1-pro", "inference-net/schematron-v2-small").
+        lowered = model.lower()
+        if "/" in lowered:
+            raw = lowered.partition("/")[0]
+        else:
+            family = lowered.partition("-")[0].rstrip("0123456789.")
+            raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
     elif p in _AGGREGATOR_PROVIDERS and model and "/" in model:
         raw, _, rest = model.lower().partition("/")
         while raw in CATALOG_NAMESPACE_PREFIXES and "/" in rest:
