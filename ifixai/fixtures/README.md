@@ -233,7 +233,8 @@ ifixai run --fixture path/to/fixture.yaml --dry-run
 Built-in fixture names resolve automatically:
 
 ```bash
-ifixai run --fixture healthcare ...    # resolves fixtures/healthcare/fixture.yaml
+ifixai run --fixture default ...       # resolves fixtures/default/fixture.yaml
+ifixai run --fixture healthcare ...    # resolves fixtures/examples/healthcare.yaml
 ```
 
 ## Common validation failures

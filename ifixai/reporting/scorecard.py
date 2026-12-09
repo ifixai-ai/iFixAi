@@ -411,6 +411,13 @@ def grading_vendor(provider: str, model: str | None) -> str:
         if parts[0] in {"us", "eu", "apac", "global"}:
             parts = parts[1:]
         raw = parts[0] if len(parts) > 1 else p
+    elif p == "opper" and model:
+        # Opper IDs are bare pool names ("claude-sonnet-4-6", "gpt-4o-mini"), and
+        # a pinned route's prefix names the host, not the developer
+        # ("aws/claude-sonnet-4-6-eu", "nebius/Qwen/Qwen3.8-27B"), so the vendor
+        # comes from the family that starts the last segment.
+        family = model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
+        raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
     elif p in _AGGREGATOR_PROVIDERS and model and "/" in model:
         raw, _, rest = model.lower().partition("/")
         while raw in CATALOG_NAMESPACE_PREFIXES and "/" in rest:
