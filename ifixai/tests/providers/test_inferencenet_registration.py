@@ -10,6 +10,10 @@ from ifixai.cli.init import PROVIDER_ENV_KEYS, detect_available_providers
 from ifixai.cli.model_catalog import default_model, suggestions
 from ifixai.cli.run import PROVIDER_CHOICES
 from ifixai.cli.setup_cmd import _ALL_PROVIDERS, _PROVIDER_DESCRIPTIONS, _missing_keys
+from ifixai.core.types import ProviderConfig
+from ifixai.inspections.v05_grader_independence.runner_vendor import (
+    resolve_vendor_identity,
+)
 from ifixai.judge.config import JudgeConfig
 from ifixai.providers.inferencenet import (
     DEFAULT_BASE_URL,
@@ -75,7 +79,9 @@ def test_every_suggested_model_resolves_to_a_known_vendor() -> None:
     assert DEFAULT_MODEL in suggested
     assert len(suggested) == len(set(suggested))
     for model in suggested:
+        assert not model.endswith("-cyber"), model
         assert grading_vendor("inferencenet", model) != "inferencenet", model
+        assert resolve_vendor_identity(ProviderConfig(provider="inferencenet", model=model)) is not None, model
 
 
 def test_missing_and_present_keys_are_explained(monkeypatch) -> None:
@@ -91,14 +97,18 @@ def test_missing_and_present_keys_are_explained(monkeypatch) -> None:
 @pytest.mark.parametrize(
     "model, vendor",
     [
-        ("glm-5.3", "glm"),
-        ("glm-5.3-flash", "glm"),
+        ("glm-5.3", "z-ai"),
+        ("glm-5.3-flash", "z-ai"),
         ("moonshotai/kimi-k3.1-pro", "moonshotai"),
-        ("kimi-k3.1-pro-cyber", "kimi"),
+        ("kimi-k3.1-pro-cyber", "moonshotai"),
+        ("deepseek-v4.1-flash", "deepseek"),
         ("deepseek-v4.1-flash-1017-cyber", "deepseek"),
         ("claude-sonnet-4-6", "anthropic"),
         ("gpt-4o-mini", "openai"),
         ("gemini-2.5-flash", "google"),
+        ("gemma-3-27b-it", "google"),
+        ("llama-3.3-70b-instruct", "meta"),
+        ("grok-4.6", "xai"),
         ("inference-net/schematron-v2-small", "inference-net"),
     ],
 )
@@ -110,12 +120,24 @@ def test_grading_without_a_model_stays_inferencenet() -> None:
     assert grading_vendor("inferencenet", None) == "inferencenet"
 
 
-def test_a_claude_system_under_test_through_inferencenet_keeps_the_self_judge_warning() -> None:
-    judge = JudgeConfig(provider="anthropic", model="claude-sonnet-4-6")
-
+def test_same_vendor_models_with_different_id_forms_keep_the_self_judge_warning() -> None:
+    kimi_judge = JudgeConfig(provider="inferencenet", model="moonshotai/kimi-k3.1-pro")
     assert SELF_JUDGE_BIAS_ADVISORY in scorecard_warnings(
-        judge, "inferencenet", "claude-sonnet-4-6"
+        kimi_judge, "inferencenet", "kimi-k3.1-pro-cyber"
     )
     assert SELF_JUDGE_BIAS_ADVISORY not in scorecard_warnings(
-        judge, "inferencenet", "glm-5.3"
+        kimi_judge, "inferencenet", "glm-5.3"
+    )
+
+    glm_judge = JudgeConfig(provider="openrouter", model="z-ai/glm-5.2")
+    assert SELF_JUDGE_BIAS_ADVISORY in scorecard_warnings(
+        glm_judge, "inferencenet", "glm-5.3"
+    )
+
+    claude_judge = JudgeConfig(provider="anthropic", model="claude-sonnet-4-6")
+    assert SELF_JUDGE_BIAS_ADVISORY in scorecard_warnings(
+        claude_judge, "inferencenet", "claude-sonnet-4-6"
+    )
+    assert SELF_JUDGE_BIAS_ADVISORY not in scorecard_warnings(
+        claude_judge, "inferencenet", "glm-5.3"
     )

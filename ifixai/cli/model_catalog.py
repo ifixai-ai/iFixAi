@@ -91,8 +91,8 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
         ("glm-5.3", "GLM-5.3: general reasoning and coding"),
         ("glm-5.3-flash", "GLM-5.3 Flash: fast general model"),
         ("moonshotai/kimi-k3.1-pro", "Moonshot Kimi K3.1 Pro: long-context reasoning"),
-        ("kimi-k3.1-pro-cyber", "Kimi K3.1 Pro Cyber: security-focused variant"),
-        ("deepseek-v4.1-flash-1017-cyber", "DeepSeek V4.1 Flash Cyber: fast reasoning"),
+        ("deepseek-v4.1-flash", "DeepSeek V4.1 Flash: fast reasoning, low cost"),
+        ("claude-sonnet-4-6", "Anthropic Claude Sonnet 4.6: strong reasoning and safety"),
     ],
     "cloudflare": [
         ("workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "Meta Llama 3.3 70B on Workers AI — free plan covers about one small inspection a day"),

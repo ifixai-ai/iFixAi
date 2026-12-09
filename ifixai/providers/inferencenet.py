@@ -20,7 +20,7 @@ from ifixai.providers.base import (
 )
 from ifixai.providers.client_pool import close_cached_clients
 
-# Inference.net lists both bare model IDs ("glm-5.3", "deepseek-v4.1-flash-1017-cyber")
+# Inference.net lists both bare model IDs ("glm-5.3", "deepseek-v4.1-flash")
 # and vendor-prefixed IDs ("moonshotai/kimi-k3.1-pro").
 DEFAULT_MODEL = "glm-5.3"
 DEFAULT_BASE_URL = "https://api.inference.net/v1"
