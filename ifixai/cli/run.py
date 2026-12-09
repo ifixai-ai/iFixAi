@@ -189,6 +189,7 @@ PROVIDER_CHOICES = [
     "requesty",
     "llmtr",
     "opper",
+    "worldrouter",
     "cloudflare",
     "vercel",
 ]

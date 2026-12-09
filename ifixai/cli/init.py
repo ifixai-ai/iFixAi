@@ -21,6 +21,7 @@ PROVIDER_ENV_KEYS: dict[str, str] = {
     "requesty": "REQUESTY_API_KEY",
     "llmtr": "LLMTR_API_KEY",
     "opper": "OPPER_API_KEY",
+    "worldrouter": "WORLDROUTER_API_KEY",
     "vercel": "AI_GATEWAY_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "azure": "AZURE_OPENAI_API_KEY",
