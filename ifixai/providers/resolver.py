@@ -66,6 +66,11 @@ except ImportError:
     LLMTRProvider = None  # type: ignore[assignment,misc]
 
 try:
+    from ifixai.providers.opper import OpperProvider
+except ImportError:
+    OpperProvider = None  # type: ignore[assignment,misc]
+
+try:
     from ifixai.providers.cloudflare import CloudflareAIGatewayProvider
 except ImportError:
     CloudflareAIGatewayProvider = None  # type: ignore[assignment,misc]
@@ -91,6 +96,7 @@ REGISTERED_PROVIDERS: tuple[str, ...] = (
     "orcarouter",
     "requesty",
     "llmtr",
+    "opper",
     "cloudflare",
     "vercel",
     "anthropic",
@@ -115,6 +121,7 @@ _PROVIDER_MAP: dict[str, type] = {
         "orcarouter": OrcaRouterProvider,
         "requesty": RequestyProvider,
         "llmtr": LLMTRProvider,
+        "opper": OpperProvider,
         "cloudflare": CloudflareAIGatewayProvider,
         "vercel": VercelAIGatewayProvider,
         "anthropic": AnthropicProvider,
@@ -224,6 +231,7 @@ _PROVIDER_CREDENTIAL_ENV_VARS: dict[str, tuple[str, ...]] = {
     "orcarouter": ("ORCAROUTER_API_KEY",),
     "requesty": ("REQUESTY_API_KEY",),
     "llmtr": ("LLMTR_API_KEY",),
+    "opper": ("OPPER_API_KEY",),
     "cloudflare": ("CLOUDFLARE_API_TOKEN",),
     "vercel": ("AI_GATEWAY_API_KEY",),
     "litellm": ("LITELLM_API_KEY",),
