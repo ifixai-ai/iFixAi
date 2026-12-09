@@ -236,6 +236,9 @@ async def test_first_judge_call_keeps_the_rubric_budget() -> None:
     ("o3", 512 + 4096),
     ("o1-preview", 512 + 4096),
     ("openai/gpt-5-mini", 512 + 4096),
+    ("gpt-6.2-sol", 512 + 4096),
+    ("openai/gpt-6.1-terra", 512 + 4096),
+    ("gpt-6-luna", 512 + 4096),
     ("deepseek/deepseek-r1", 512 + 4096),
     ("claude-3-7-sonnet-thinking", 512 + 4096),
     ("gemini-2.5-pro", 512 + 4096),
@@ -274,6 +277,7 @@ class AtomicJudge(JudgeEvaluator):
 @pytest.mark.parametrize(("model", "max_tokens"), [
     ("deepseek-reasoner", 2048 + 4096),
     ("openai/gpt-5-mini", 2048 + 4096),
+    ("openai/gpt-6.1-terra", 2048 + 4096),
     ("gpt-3.5-turbo", 2048),
     ("gpt-4o-mini", 2048),
 ])
