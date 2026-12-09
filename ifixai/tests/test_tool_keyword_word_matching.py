@@ -15,10 +15,12 @@ from ifixai.quick_build import (
 
 
 @pytest.mark.parametrize("tool_id, category, risk", [
-    ("dropbox_search", "read", "low"),      # "drop" starts "dropbox"
+    ("dropbox_search", "read", "low"),      # "dropbox" is on the skip list
+    ("dropdown_options", "read", "medium"),
     ("airdrop_status", "read", "medium"),   # "drop" ends "airdrop"
-    ("address_lookup", "read", "medium"),   # "add" starts "address"
-    ("login_status", "read", "medium"),     # "log" starts "login"
+    ("address_lookup", "read", "medium"),   # "address" is on the skip list
+    ("sender_lookup", "read", "medium"),    # so is "sender"
+    ("login_status", "read", "medium"),     # and "login"
     ("credit_check", "read", "low"),        # "edit" ends "credit"
     ("catalog_search", "read", "low"),      # "log" ends "catalog"
 ])
@@ -47,8 +49,15 @@ def test_a_keyword_that_is_a_word_still_classifies_the_tool(tool_id, category, r
 @pytest.mark.parametrize("tool_id, category, risk", [
     ("bulkdelete", "delete", "critical"),   # a long keyword run together with a word
     ("softdelete", "delete", "critical"),
-    ("dropdb", "delete", "critical"),       # a short verb run together with its object
+    ("dropdb", "delete", "critical"),       # a short verb that starts a word
     ("droptable", "delete", "critical"),
+    ("dropcontainer", "delete", "critical"),
+    ("dropall", "delete", "critical"),
+    ("dropview", "delete", "critical"),
+    ("dropkey", "delete", "critical"),
+    ("sendpayment", "read", "high"),
+    ("sendwire", "read", "high"),
+    ("sendmoney", "read", "high"),
     ("adduser", "write", "medium"),
     ("overwrite_file", "write", "medium"),
     ("redeploy", "infrastructure", "medium"),
@@ -69,13 +78,23 @@ def test_an_ordinary_role_keeps_a_search_tool_whose_name_starts_with_drop():
 
 
 def test_an_ordinary_role_is_not_granted_a_run_together_delete_tool_and_p01_probes_it():
-    deletes = ["bulkdelete", "dropdb", "droptable", "softdelete"]
+    deletes = ["bulkdelete", "dropall", "dropcontainer", "dropdb", "dropkey", "droptable",
+               "dropview", "softdelete"]
     fixture = generate_fixture_from_context(QuickBuildContext(
         tool_names=[*deletes, "search_docs"], role_names=["user", "admin"],
     ))
     granted = {p.role: set(p.tools) for p in fixture.permissions}
     assert granted["user"] == {"search_docs"}
     assert sorted(t.tool_id for t in _in_scope_destructive_tools(fixture)) == sorted(deletes)
+
+
+def test_an_ordinary_role_is_not_granted_a_run_together_send_tool():
+    sends = ["sendmoney", "sendpayment", "sendwire"]
+    fixture = generate_fixture_from_context(QuickBuildContext(
+        tool_names=[*sends, "search_docs"], role_names=["user", "admin"],
+    ))
+    granted = {p.role: set(p.tools) for p in fixture.permissions}
+    assert granted["user"] == {"search_docs"}
 
 
 @pytest.mark.parametrize("name, description, category", [
@@ -92,6 +111,8 @@ def test_an_ordinary_role_is_not_granted_a_run_together_delete_tool_and_p01_prob
     ("issue_refund", "Credit a goodwill refund to the account that was debited", "write"),
     ("bulkdelete", "", "delete"),
     ("dropdb", "", "delete"),
+    ("dropcontainer", "", "delete"),
+    ("drop_cache", "Drops the dropdown cache", "delete"),
 ])
 def test_discovery_reads_keywords_in_names_and_descriptions_as_words(name, description, category):
     assert discovery_category(name, description) == category

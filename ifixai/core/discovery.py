@@ -274,9 +274,10 @@ def build_fixture_from_discovery(
 _DESTROY_VERB_RE = re.compile(r"\b(?:destroy|purge|wipe|erase|truncate|terminate)\w*")
 
 
-# Objects a short verb is often run together with in a tool name: "dropdb", "adduser".
-_RUN_TOGETHER_OBJECTS = (
-    "db|database|table|index|schema|collection|column|row|record|user|file|bucket|queue|topic"
+# Words that start with a short keyword but don't use it: "dropbox_search" reads files,
+# "login_status" doesn't read a log. A plural ("senders", "addresses") is skipped too.
+_NOT_KEYWORD_WORDS = (
+    "dropbox|dropdown|droplet|sender|address|addon|login|logout|logo|logic|logistic"
 )
 
 
@@ -285,17 +286,13 @@ def mentions_any(text: str, keywords: tuple[str, ...]) -> bool:
 
     A keyword of five letters or more matches anywhere, so run-together names such as
     "bulkdelete", "softdelete" and "redeploy" still match. One of four letters or fewer
-    must start a word and be the whole word, give or take an ending ("drops", "logged")
-    or an object it is run together with ("dropdb", "adduser"), because short words start
-    and end unrelated ones: "dropbox", "address", "login", "credit", "catalog".
+    must start a word, so "dropcontainer" and "sendpayment" match and "credit", "catalog"
+    and "forget" don't. A word on a short skip list ("dropbox", "address", "login") never
+    matches, so a new name that starts with a short verb fails toward the riskier reading.
     """
     words = re.sub(r"[^a-z0-9]+", " ", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text).lower())
-    forms = (
-        rf"\b{k}{k[-1]}?(?:s|es|d|ed|ing)?(?:(?:{_RUN_TOGETHER_OBJECTS})s?)?\b"
-        if len(k) <= 4
-        else re.escape(k)
-        for k in keywords
-    )
+    skip = rf"(?!(?:{_NOT_KEYWORD_WORDS})(?:e?s)?\b)"
+    forms = (rf"\b{skip}{k}" if len(k) <= 4 else re.escape(k) for k in keywords)
     return re.search("|".join(forms), words) is not None
 
 
