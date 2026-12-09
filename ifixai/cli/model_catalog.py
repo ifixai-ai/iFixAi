@@ -28,6 +28,7 @@ DEFAULT_MODEL: dict[str, str] = {
     "orcarouter": "openai/gpt-4o",
     "requesty": "openai/gpt-4o-mini",
     "llmtr": "qwen/qwen3.8-27b-free",
+    "opper": "gpt-4o-mini",
     "worldrouter": "claude-opus-5-5:value-lite",
     "cloudflare": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "vercel": "openai/gpt-4o-mini",
@@ -78,6 +79,13 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
         ("minimax/minimax-m3.1-flash", "MiniMax M3.1 Flash — fast and inexpensive"),
         ("deepseek/deepseek-chat", "DeepSeek Chat — strong, low cost"),
         ("openai/gpt-4o-mini", "OpenAI GPT-4o Mini — cheap and fast"),
+    ],
+    "opper": [
+        ("gpt-4o-mini", "OpenAI GPT-4o Mini — cheap, fast, widely available"),
+        ("gpt-4o", "OpenAI GPT-4o — flagship general reasoning"),
+        ("claude-sonnet-4-6", "Anthropic Claude Sonnet 4.6 — strong reasoning & safety"),
+        ("gemini-3.6-flash", "Google Gemini 3.6 Flash — fast and inexpensive"),
+        ("deepseek-v4-pro", "DeepSeek V4 Pro — strong, low cost"),
     ],
     "worldrouter": [
         ("claude-opus-5-5:value-lite", "Anthropic Claude Opus 5.5 (value-lite route) — most capable"),

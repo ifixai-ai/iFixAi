@@ -165,6 +165,10 @@ class HuggingFaceProvider(ChatProvider):
                     details=str(exc),
                 ) from exc
             except _TRANSPORT_CONNECTION_ERRORS as exc:
+                if attempt < attempts - 1:
+                    await asyncio.sleep(backoff)
+                    backoff *= BACKOFF_MULTIPLIER
+                    continue
                 raise ProviderConnectionError(
                     provider="huggingface",
                     endpoint=endpoint,
