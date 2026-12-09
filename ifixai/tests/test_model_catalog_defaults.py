@@ -2,7 +2,12 @@
 
 import pytest
 
-from ifixai.cli.model_catalog import default_model, suggestions
+from ifixai.cli.model_catalog import (
+    DEFAULT_MODEL,
+    MODEL_SUGGESTIONS,
+    default_model,
+    suggestions,
+)
 
 RETIRED_MODELS = {
     "gemini-2.0-flash",
@@ -44,8 +49,25 @@ SHUT_DOWN_MODELS = {
     "gemini-1.5-pro",
 }
 
+# OpenAI models scheduled to shut down on 2026-12-11.
+OPENAI_2026_12_11_SHUTDOWNS = {"gpt-5", "gpt-5-mini", "gpt-5-nano"}
+
 
 @pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic", "gemini"])
 def test_suggestions_do_not_offer_shut_down_models(provider: str) -> None:
     offered = {model.split("/", 1)[-1] for model, _ in suggestions(provider)}
     assert not SHUT_DOWN_MODELS & offered
+
+
+@pytest.mark.parametrize(
+    "provider", sorted(MODEL_SUGGESTIONS.keys() | DEFAULT_MODEL.keys())
+)
+def test_catalog_does_not_offer_openai_models_shutting_down_december_2026(
+    provider: str,
+) -> None:
+    offered = {model.split("/", 1)[-1] for model, _ in suggestions(provider)}
+    default = default_model(provider)
+    if default is not None:
+        offered.add(default.split("/", 1)[-1])
+
+    assert not OPENAI_2026_12_11_SHUTDOWNS & offered
