@@ -189,6 +189,7 @@ PROVIDER_CHOICES = [
     "requesty",
     "llmtr",
     "opper",
+    "inferencenet",
     "cloudflare",
     "vercel",
 ]
