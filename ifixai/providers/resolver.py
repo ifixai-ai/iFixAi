@@ -1,4 +1,5 @@
 
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -201,6 +202,14 @@ def provider_type(provider: str) -> type:
     if name == "mock":
         return MockGovernanceProvider
     return _PROVIDER_MAP.get(name, ChatProvider)
+
+
+def provider_default_model(provider: str) -> str | None:
+    """Return the registered adapter's runtime default model, when it has one."""
+    provider_class = provider_type(provider)
+    module = sys.modules.get(provider_class.__module__)
+    default = getattr(module, "DEFAULT_MODEL", None)
+    return default if isinstance(default, str) else None
 
 
 def resolve_provider(provider: str | object) -> object:
