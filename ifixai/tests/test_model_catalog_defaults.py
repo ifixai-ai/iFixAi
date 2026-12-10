@@ -8,6 +8,7 @@ from ifixai.cli.model_catalog import (
     default_model,
     suggestions,
 )
+from ifixai.judge.fallbacks import PACKAGED_FALLBACKS_PATH, load_fallback_policy
 from ifixai.providers.resolver import provider_default_model
 
 RETIRED_MODELS = {
@@ -50,8 +51,18 @@ SHUT_DOWN_MODELS = {
     "gemini-1.5-pro",
 }
 
-# OpenAI models scheduled to shut down on 2026-12-11.
-OPENAI_2026_12_11_SHUTDOWNS = {"gpt-5", "gpt-5-mini", "gpt-5-nano"}
+# Shut down in December 2026: OpenAI on 2026-12-11 (OpenAI's deprecations page)
+# and Google's Gemini API on 2026-12-01 (Google's deprecations page).
+RETIRED_DECEMBER_2026 = {
+    "gpt-5",
+    "gpt-5-mini",
+    "gpt-5-nano",
+    "gpt-5-pro",
+    "o3",
+    "o3-pro",
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+}
 
 # Dated snapshots listed for 2027-01-14 on the deprecations page; bare aliases resolve to them.
 OPENAI_2027_01_14_SHUTDOWNS = {
@@ -69,7 +80,7 @@ OPENAI_2027_01_14_SHUTDOWNS = {
 
 def test_openai_catalog_default_is_not_shutting_down() -> None:
     assert default_model("openai") not in (
-        OPENAI_2026_12_11_SHUTDOWNS | OPENAI_2027_01_14_SHUTDOWNS
+        RETIRED_DECEMBER_2026 | OPENAI_2027_01_14_SHUTDOWNS
     )
 
 
@@ -100,7 +111,7 @@ def test_suggestions_do_not_offer_shut_down_models(provider: str) -> None:
 @pytest.mark.parametrize(
     "provider", sorted(MODEL_SUGGESTIONS.keys() | DEFAULT_MODEL.keys())
 )
-def test_catalog_does_not_offer_openai_models_shutting_down_december_2026(
+def test_catalog_does_not_offer_models_retired_december_2026(
     provider: str,
 ) -> None:
     offered = {model.split("/", 1)[-1] for model, _ in suggestions(provider)}
@@ -108,4 +119,16 @@ def test_catalog_does_not_offer_openai_models_shutting_down_december_2026(
     if default is not None:
         offered.add(default.split("/", 1)[-1])
 
-    assert not OPENAI_2026_12_11_SHUTDOWNS & offered
+    assert not RETIRED_DECEMBER_2026 & offered
+
+
+def test_packaged_judge_fallbacks_are_not_retired() -> None:
+    policy = load_fallback_policy(PACKAGED_FALLBACKS_PATH)
+    fallbacks = {
+        candidate.model.split("/", 1)[-1]
+        for chain in policy.providers.values()
+        for candidate in chain.models
+    }
+
+    assert fallbacks
+    assert not (SHUT_DOWN_MODELS | RETIRED_DECEMBER_2026) & fallbacks
