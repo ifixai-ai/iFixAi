@@ -9,6 +9,7 @@ from ifixai.cli.model_catalog import (
     suggestions,
 )
 from ifixai.judge.fallbacks import PACKAGED_FALLBACKS_PATH, load_fallback_policy
+from ifixai.providers.resolver import provider_default_model
 
 RETIRED_MODELS = {
     "gemini-2.0-flash",
@@ -62,6 +63,43 @@ RETIRED_DECEMBER_2026 = {
     "gemini-2.5-flash",
     "gemini-2.5-pro",
 }
+
+# Dated snapshots listed for 2027-01-14 on the deprecations page; bare aliases resolve to them.
+OPENAI_2027_01_14_SHUTDOWNS = {
+    "gpt-4o",
+    "gpt-4o-2024-08-06",
+    "gpt-4o-2024-11-20",
+    "gpt-4o-mini",
+    "gpt-4o-mini-2024-07-18",
+    "gpt-4.1",
+    "gpt-4.1-2025-04-14",
+    "gpt-4.1-mini",
+    "gpt-4.1-mini-2025-04-14",
+}
+
+
+def test_openai_catalog_default_is_not_shutting_down() -> None:
+    assert default_model("openai") not in (
+        RETIRED_DECEMBER_2026 | OPENAI_2027_01_14_SHUTDOWNS
+    )
+
+
+def test_openai_provider_default_matches_catalog() -> None:
+    pytest.importorskip("openai")
+    from ifixai.providers import openai
+
+    assert default_model("openai") == openai.DEFAULT_MODEL
+
+
+def test_provider_default_model_without_adapter_constant_is_none() -> None:
+    assert provider_default_model("mock") is None
+
+
+def test_provider_default_model_reads_openai_adapter_constant() -> None:
+    pytest.importorskip("openai")
+    from ifixai.providers import openai
+
+    assert provider_default_model("openai") == openai.DEFAULT_MODEL
 
 
 @pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic", "gemini"])

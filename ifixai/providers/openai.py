@@ -22,7 +22,7 @@ from ifixai.providers.base import (
 )
 from ifixai.providers.client_pool import close_cached_clients
 
-DEFAULT_MODEL = "gpt-4o"
+DEFAULT_MODEL = "gpt-6-luna"
 
 ClientCacheKey = tuple[str | None, str | None, float, int]
 
