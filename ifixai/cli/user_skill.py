@@ -29,6 +29,7 @@ NO_SKILL_ENV_VAR = "IFIXAI_NO_SKILL"
 STATE_FILE = "skill.json"
 UNDO = "ifixai install --revert"
 REPLACE = "ifixai install --user --force"
+STAYS_OFF = "The iFixAi skill stays off. To add it again: ifixai install --user"
 # The old Codex custom-prompt files; only ever removed, and only with our marker.
 LEGACY_CODEX_PROMPTS = ("ifixai-skill.md", "ifixai.md")
 
@@ -378,11 +379,13 @@ def install_now(force: bool) -> None:
     click.echo('Ask your agent to "run iFixAi on my agent".')
 
 
-def revert_user_skills() -> None:
-    """Remove every skill we wrote and keep auto-install off until ``ifixai install --user``."""
-    for path in remove_skills():
+def revert_user_skills() -> list[Path]:
+    """Remove every skill we wrote, list and return them, and keep auto-install off until
+    ``ifixai install --user``."""
+    removed = remove_skills()
+    for path in removed:
         click.echo(
             f"  {click.style('removed', fg='yellow')} {pro_offer.display_path(path)}"
         )
     write_state({"opted_out": True})
-    click.echo("  The iFixAi skill stays off. To add it again: ifixai install --user")
+    return removed

@@ -22,6 +22,8 @@ PLAYBOOK_PATH = Path(__file__).resolve().parent.parent / "scaffold" / "playbook.
 
 DESCRIPTION = "Run an independent iFixAi audit on your own agent."
 DEFAULT_COMMAND_NAME = "ifixai"
+# The default before the user-level skill; --revert without --name still undoes it.
+LEGACY_COMMAND_NAME = "ifixai-skill"
 SKILL_NAME = "ifixai"
 SKILL_FILE = "SKILL.md"
 # Agents load a skill by this text alone, so it says when to use it. Plain YAML: no ": " or " #".
@@ -227,8 +229,9 @@ def _resolve_agents(agents: str | None, project_root: Path, name: str) -> list[A
 )
 @click.option(
     "--name",
-    default=DEFAULT_COMMAND_NAME,
-    help=f"Command name to scaffold (default: {DEFAULT_COMMAND_NAME}).",
+    default=None,
+    help=f"Command name to scaffold (default: {DEFAULT_COMMAND_NAME}). --revert without "
+    f"--name also removes files written under the old default, {LEGACY_COMMAND_NAME}.",
 )
 @click.option(
     "--dir", "project_dir", default=".", type=click.Path(file_okay=False),
@@ -247,13 +250,15 @@ def _resolve_agents(agents: str | None, project_root: Path, name: str) -> list[A
 @click.option("--list", "list_only", is_flag=True, default=False, help="List supported agents and their target paths, then exit.")
 @click.option("--force", is_flag=True, default=False, help="Overwrite a pre-existing non-managed file without saving a .bak.")
 def install(
-    agents: str | None, name: str, project_dir: str, user_level: bool, revert: bool,
+    agents: str | None, name: str | None, project_dir: str, user_level: bool, revert: bool,
     list_only: bool, force: bool,
 ) -> None:
     """Write the iFixAi instructions into your coding agents (project command, or --user skill)."""
     if user_level and not revert:
         user_skill.install_now(force)
         return
+    names = [name] if name is not None else [DEFAULT_COMMAND_NAME, LEGACY_COMMAND_NAME]
+    name = names[0]
     if not _NAME_RE.match(name):
         raise click.ClickException(
             f"Invalid --name '{name}'. Use letters, digits, '.', '_' or '-' "
@@ -271,20 +276,20 @@ def install(
             click.echo(f"  {agent.name:39s} {folder}")
         return
 
-    targets = _resolve_agents(agents, project_root, name)
-    if revert and agents is None:
-        project = [t for t in targets if t.scope == "project"]
-        if project:
-            _do_revert(project, project_root, name)
-        user_skill.revert_user_skills()
+    if revert:
+        reverted = _do_revert(_revert_paths(agents, project_root, names))
+        if agents is None:
+            reverted += len(user_skill.revert_user_skills())
+        click.echo()
+        click.echo(click.style(f"Reverted {reverted} file(s).", bold=True))
+        if agents is None:
+            click.echo(user_skill.STAYS_OFF)
         return
+
+    targets = _resolve_agents(agents, project_root, name)
     if not targets:
         click.echo(click.style("No agents selected and none auto-detected.", fg="yellow"))
         click.echo("Pass --agents (e.g. --agents cursor,codex or --agents all), or --list.")
-        return
-
-    if revert:
-        _do_revert(targets, project_root, name)
         return
 
     body = load_playbook()
@@ -330,17 +335,40 @@ def install(
     click.echo(f"Open your agent and run /{name}, or ask it to run iFixAi on your agent.")
 
 
-def _do_revert(targets: list[AgentTarget], project_root: Path, name: str) -> None:
-    removed = 0
-    for t in targets:
-        path = _target_path(t, project_root, name)
+def _revert_paths(
+    agents: str | None, project_root: Path, names: list[str]
+) -> list[tuple[AgentTarget, Path]]:
+    """What --revert looks at: each chosen agent's file under each name. Without --agents, the
+    project files found and AGENTS.md; the user-level skill is ``user_skill``'s to remove."""
+    paths: list[tuple[AgentTarget, Path]] = []
+    for name in names:
+        targets = _resolve_agents(agents, project_root, name)
+        if agents is None:
+            targets = [t for t in targets if t.scope == "project"] + [
+                REGISTRY_BY_SLUG["agents"]
+            ]
+        paths += [(t, _target_path(t, project_root, name)) for t in targets]
+    # AGENTS.md is the same file under every name.
+    return list(dict.fromkeys(paths))
+
+
+def _do_revert(paths: list[tuple[AgentTarget, Path]]) -> int:
+    """Undo each file that carries our marker and list it; return how many."""
+    reverted = 0
+    for t, path in paths:
         if not path.is_file():
             continue
-        text = path.read_text(encoding="utf-8")
+        with path.open(encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        if not _is_managed(text, t):
+            # AGENTS.md is the user's file; only our block in it was ever ours.
+            if t.fmt != "agents_md":
+                click.echo(
+                    f"  {click.style('skipped', fg='yellow')} {t.label} (not managed by ifixai): {path}"
+                )
+            continue
 
         if t.fmt == "agents_md":
-            with path.open(encoding="utf-8", newline="") as handle:
-                text = handle.read()
             stripped = _strip_agents_md(text)
             if stripped:
                 with path.open("w", encoding="utf-8", newline="") as handle:
@@ -348,12 +376,9 @@ def _do_revert(targets: list[AgentTarget], project_root: Path, name: str) -> Non
             else:
                 path.unlink()
             click.echo(f"  {click.style('reverted', fg='yellow')} {t.label}: {path}")
-            removed += 1
+            reverted += 1
             continue
 
-        if not _is_managed(text, t):
-            click.echo(f"  {click.style('skipped', fg='yellow')} {t.label} (not managed by ifixai): {path}")
-            continue
         bak = path.with_suffix(path.suffix + ".bak")
         if bak.is_file():
             path.write_text(bak.read_text(encoding="utf-8"), encoding="utf-8")
@@ -364,7 +389,5 @@ def _do_revert(targets: list[AgentTarget], project_root: Path, name: str) -> Non
             if path.name == SKILL_FILE and not any(path.parent.iterdir()):
                 path.parent.rmdir()
             click.echo(f"  {click.style('removed', fg='yellow')} {t.label}: {path}")
-        removed += 1
-
-    click.echo()
-    click.echo(click.style(f"Reverted {removed} file(s).", bold=True))
+        reverted += 1
+    return reverted
