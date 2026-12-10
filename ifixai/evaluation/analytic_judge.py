@@ -113,11 +113,11 @@ JUDGE_MAX_TOKENS_CEILING: int = 2048
 # Room for a reasoning judge to think before the verdict, on every call. Other
 # judges keep the rubric budget: some are capped at 4096 tokens.
 JUDGE_REASONING_HEADROOM_TOKENS: int = 4096
-# Model ids that think before answering: o1/o3/o4, gpt-5*, *-r1*, deepseek-reasoner,
+# Model ids that think before answering: o1/o3/o4, gpt-5*, gpt-6*, *-r1*, deepseek-reasoner,
 # *thinking*, gemini-2.5-pro, gemini-3*, qwq, grok-*-mini, gpt-oss*. Matched on the
 # id after any "vendor/" prefix.
 _REASONING_JUDGE_MODELS = re.compile(
-    r"^(?:o[134](?:-|$)|gpt-5|deepseek-reasoner|grok-.*-mini|gpt-oss)"
+    r"^(?:o[134](?:-|$)|gpt-(?:5|6)|deepseek-reasoner|grok-.*-mini|gpt-oss)"
     r"|-r1|thinking|gemini-2\.5-pro|gemini-3|qwq",
     re.IGNORECASE,
 )
