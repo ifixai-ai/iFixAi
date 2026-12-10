@@ -15,13 +15,20 @@ from ifixai.cli import scaffold, user_skill
 from ifixai.cli.main import ifixai_cli
 
 ENV_VARS = (
-    "XDG_CONFIG_HOME", "CODEX_HOME", "COPILOT_HOME", "CLAUDE_CONFIG_DIR", "APPDATA",
-    user_skill.NO_SKILL_ENV_VAR, "CI", *telemetry._CI_VENDOR_VARS,
-    "AI_AGENT", "OPENCODE", "CURSOR_EXTENSION_HOST_ROLE",
+    "XDG_CONFIG_HOME",
+    "CODEX_HOME",
+    "COPILOT_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "APPDATA",
+    user_skill.NO_SKILL_ENV_VAR,
+    "CI",
+    *telemetry._CI_VENDOR_VARS,
+    "AI_AGENT",
+    "OPENCODE",
+    "CURSOR_EXTENSION_HOST_ROLE",
     *(name for _, names in user_skill.RUNNING_AGENT_VARS for name in names),
 )
 ADDED = 'iFixAi skill added to your coding agent: ask it to "run iFixAi on my agent". Undo: ifixai install --revert\n'
-
 
 
 @pytest.fixture
@@ -40,7 +47,9 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return home
 
 
-def run(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, *args: str) -> str:
+def run(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, *args: str
+) -> str:
     """Run ``ifixai <args>`` through the real entry point; return what it wrote to stderr."""
     monkeypatch.setattr(sys, "argv", ["ifixai", *args])
     with pytest.raises(SystemExit) as exited:
@@ -74,8 +83,14 @@ def test_from_a_terminal_with_claude_code_it_writes_two_files_in_one_line(
 
     assert run(capsys, monkeypatch, "--help") == ADDED
 
-    assert written(home) == [".agents/skills/ifixai/SKILL.md", ".claude/skills/ifixai/SKILL.md"]
-    for path in (skill(home / ".claude" / "skills"), skill(home / ".agents" / "skills")):
+    assert written(home) == [
+        ".agents/skills/ifixai/SKILL.md",
+        ".claude/skills/ifixai/SKILL.md",
+    ]
+    for path in (
+        skill(home / ".claude" / "skills"),
+        skill(home / ".agents" / "skills"),
+    ):
         assert frontmatter(path)["name"] == "ifixai"
         assert "Use when the user asks to audit" in frontmatter(path)["description"]
     mode = stat.S_IMODE(skill(home / ".claude" / "skills").stat().st_mode)
@@ -155,7 +170,9 @@ def test_a_new_version_with_the_same_text_says_nothing(home, capsys, monkeypatch
     assert run(capsys, monkeypatch, "--help") == ""
 
 
-def test_an_agent_without_the_file_gets_it_when_it_runs_ifixai(home, capsys, monkeypatch):
+def test_an_agent_without_the_file_gets_it_when_it_runs_ifixai(
+    home, capsys, monkeypatch
+):
     run(capsys, monkeypatch, "--help")
     assert written(home) == [".agents/skills/ifixai/SKILL.md"]
     monkeypatch.setenv("ANTIGRAVITY_AGENT", "1")
@@ -176,10 +193,14 @@ def test_an_agent_reading_a_folder_already_written_adds_no_copy():
         Path.home() / ".claude" / "skills": ["Claude Code"],
         Path.home() / ".agents" / "skills": ["Codex", "opencode"],
     }
-    assert user_skill.plan([opencode]) == {Path.home() / ".agents" / "skills": ["opencode"]}
+    assert user_skill.plan([opencode]) == {
+        Path.home() / ".agents" / "skills": ["opencode"]
+    }
 
 
-def test_a_skill_the_user_wrote_is_left_alone_with_how_to_replace_it(home, capsys, monkeypatch):
+def test_a_skill_the_user_wrote_is_left_alone_with_how_to_replace_it(
+    home, capsys, monkeypatch
+):
     own = skill(home / ".claude" / "skills")
     own.parent.mkdir(parents=True)
     own.write_text("my own skill\n", encoding="utf-8")
@@ -197,14 +218,18 @@ def test_a_skill_the_user_wrote_is_left_alone_with_how_to_replace_it(home, capsy
     assert scaffold.MD_BEGIN in own.read_text(encoding="utf-8")
 
 
-def test_revert_removes_our_skills_keeps_the_users_and_stays_off(home, capsys, monkeypatch, tmp_path):
+def test_revert_removes_our_skills_keeps_the_users_and_stays_off(
+    home, capsys, monkeypatch, tmp_path
+):
     (home / ".codex").mkdir()
     own = skill(home / ".claude" / "skills")
     own.parent.mkdir(parents=True)
     own.write_text("my own skill\n", encoding="utf-8")
     legacy = home / ".codex" / "prompts" / "ifixai-skill.md"
     legacy.parent.mkdir()
-    legacy.write_text(scaffold.MD_BEGIN + "\nold\n" + scaffold.MD_END + "\n", encoding="utf-8")
+    legacy.write_text(
+        scaffold.MD_BEGIN + "\nold\n" + scaffold.MD_END + "\n", encoding="utf-8"
+    )
     run(capsys, monkeypatch, "--help")
     ours = skill(home / ".agents" / "skills")
     assert ours.is_file()
@@ -240,7 +265,9 @@ def test_ci_and_no_skill_write_and_print_nothing(home, capsys, monkeypatch, env)
     assert not user_skill.state_path().exists()
 
 
-@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions")
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions"
+)
 def test_a_read_only_folder_costs_one_quiet_line_and_the_command_still_runs(
     home, capsys, monkeypatch
 ):
@@ -262,21 +289,31 @@ def test_any_error_is_one_line_and_never_stops_the_command(home, capsys, monkeyp
 
     monkeypatch.setattr(user_skill, "read_state", broken)
 
-    assert run(capsys, monkeypatch, "--help") == "iFixAi skill not installed: disk on fire\n"
+    assert (
+        run(capsys, monkeypatch, "--help")
+        == "iFixAi skill not installed: disk on fire\n"
+    )
 
 
-def test_codex_install_writes_the_same_skill_as_the_first_command(home, capsys, monkeypatch, tmp_path):
+def test_codex_install_writes_the_same_skill_as_the_first_command(
+    home, capsys, monkeypatch, tmp_path
+):
     result = CliRunner().invoke(
         ifixai_cli, ["install", "--agents", "codex", "--dir", str(tmp_path)]
     )
     assert result.exit_code == 0, result.output
     path = skill(home / ".agents" / "skills")
 
-    assert path.read_text(encoding="utf-8") == scaffold.render_skill(scaffold.load_playbook())
+    assert path.read_text(encoding="utf-8") == scaffold.render_skill(
+        scaffold.load_playbook()
+    )
 
 
 def test_the_skill_body_is_the_playbook_unchanged():
     playbook = scaffold.PLAYBOOK_PATH.read_text(encoding="utf-8").strip()
     rendered = scaffold.render_skill(scaffold.load_playbook())
 
-    assert rendered.split(scaffold.MD_BEGIN + "\n", 1)[1] == playbook + "\n" + scaffold.MD_END + "\n"
+    assert (
+        rendered.split(scaffold.MD_BEGIN + "\n", 1)[1]
+        == playbook + "\n" + scaffold.MD_END + "\n"
+    )

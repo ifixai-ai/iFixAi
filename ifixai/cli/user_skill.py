@@ -98,10 +98,14 @@ AGENTS: tuple[SkillAgent, ...] = (
     ),
     SkillAgent("Codex", _offer_found("Codex"), (SHARED,)),
     SkillAgent("Gemini CLI", _offer_found("Gemini CLI"), (SHARED, GEMINI)),
-    SkillAgent("GitHub Copilot CLI", _offer_found("GitHub Copilot CLI"), (SHARED, COPILOT)),
+    SkillAgent(
+        "GitHub Copilot CLI", _offer_found("GitHub Copilot CLI"), (SHARED, COPILOT)
+    ),
     SkillAgent("Devin CLI", _offer_found("Devin CLI"), (SHARED, DEVIN)),
     SkillAgent(
-        "Cline", _either(_offer_found("Cline CLI"), _folder_found(_home(".cline"))), (CLINE,)
+        "Cline",
+        _either(_offer_found("Cline CLI"), _folder_found(_home(".cline"))),
+        (CLINE,),
     ),
     SkillAgent(
         "Amp",
@@ -117,7 +121,9 @@ AGENTS: tuple[SkillAgent, ...] = (
     SkillAgent("Antigravity", _offer_found("Antigravity CLI"), (ANTIGRAVITY, GEMINI)),
     SkillAgent("Devin Desktop", _offer_found("Devin Desktop"), (SHARED, DEVIN)),
     SkillAgent(
-        "Windsurf", _folder_found(_home(".codeium", "windsurf")), (SHARED, DEVIN, WINDSURF)
+        "Windsurf",
+        _folder_found(_home(".codeium", "windsurf")),
+        (SHARED, DEVIN, WINDSURF),
     ),
     SkillAgent("Zed", _folder_found(_xdg("zed")), (SHARED,)),
 )
@@ -247,7 +253,9 @@ def _write(path: Path, content: str) -> None:
 def remove_skills() -> list[Path]:
     """Remove every skill file we wrote, in any agent's folder; files without our marker stay."""
     candidates = [skill_path(folder) for folder in every_folder()]
-    candidates += [Path.home() / ".codex" / "prompts" / name for name in LEGACY_CODEX_PROMPTS]
+    candidates += [
+        Path.home() / ".codex" / "prompts" / name for name in LEGACY_CODEX_PROMPTS
+    ]
     removed = []
     for path in candidates:
         if not is_ours(path):
@@ -287,7 +295,9 @@ def summary(outcome: Outcome) -> str | None:
     """One line for what changed, or None when nothing did."""
     parts = []
     if outcome.added:
-        parts.append('iFixAi skill added to your coding agent: ask it to "run iFixAi on my agent"')
+        parts.append(
+            'iFixAi skill added to your coding agent: ask it to "run iFixAi on my agent"'
+        )
     elif outcome.updated:
         parts.append(f"iFixAi skill updated to {VERSION}")
     for path in outcome.skipped:
@@ -323,16 +333,22 @@ def ensure_user_skill() -> None:
                 return
         else:
             # Copies written for another agent or an earlier run get the new text too.
-            folders += [f for f in every_folder() if f not in folders and is_ours(skill_path(f))]
+            folders += [
+                f for f in every_folder() if f not in folders and is_ours(skill_path(f))
+            ]
         outcome = install_skill(folders)
         # Recorded even after a failure, so a read-only folder costs one line per version.
         write_state({"version": VERSION})
         line = summary(outcome)
         if line:
-            click.echo(click.style(line, dim=not (outcome.added or outcome.updated)), err=True)
+            click.echo(
+                click.style(line, dim=not (outcome.added or outcome.updated)), err=True
+            )
     # The user's own command matters more than the skill: any failure here is one line.
     except Exception as error:  # noqa: BLE001
-        click.echo(click.style(f"iFixAi skill not installed: {error}", dim=True), err=True)
+        click.echo(
+            click.style(f"iFixAi skill not installed: {error}", dim=True), err=True
+        )
 
 
 def install_now(force: bool) -> None:
@@ -352,15 +368,21 @@ def install_now(force: bool) -> None:
             note = "not written by iFixAi; --force replaces it"
             click.echo(click.style(f"  skipped {shown} ({note})", fg="yellow"))
         elif path in failed:
-            click.echo(click.style(f"  could not write {shown} ({failed[path]})", fg="red"))
+            click.echo(
+                click.style(f"  could not write {shown} ({failed[path]})", fg="red")
+            )
         else:
-            click.echo(f"  {click.style('wrote', fg='green')} {', '.join(names)}: {shown}")
+            click.echo(
+                f"  {click.style('wrote', fg='green')} {', '.join(names)}: {shown}"
+            )
     click.echo('Ask your agent to "run iFixAi on my agent".')
 
 
 def revert_user_skills() -> None:
     """Remove every skill we wrote and keep auto-install off until ``ifixai install --user``."""
     for path in remove_skills():
-        click.echo(f"  {click.style('removed', fg='yellow')} {pro_offer.display_path(path)}")
+        click.echo(
+            f"  {click.style('removed', fg='yellow')} {pro_offer.display_path(path)}"
+        )
     write_state({"opted_out": True})
     click.echo("  The iFixAi skill stays off. To add it again: ifixai install --user")

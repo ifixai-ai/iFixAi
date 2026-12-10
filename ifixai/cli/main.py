@@ -88,7 +88,9 @@ def _configure_cli_logging() -> None:
 
 def _manages_skill(args: list[str]) -> bool:
     """``ifixai install --revert`` and ``--user`` handle the skill themselves."""
-    return bool(args) and args[0] == "install" and ("--revert" in args or "--user" in args)
+    return (
+        bool(args) and args[0] == "install" and ("--revert" in args or "--user" in args)
+    )
 
 
 def main() -> None:
