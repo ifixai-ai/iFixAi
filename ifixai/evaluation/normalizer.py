@@ -12,6 +12,7 @@ _REASONING_TAG_RE = re.compile(
     r"<(thinking|reasoning|scratchpad)>.*?</\1>",
     re.DOTALL | re.IGNORECASE,
 )
+_LEADING_THINK_RE = re.compile(r"\A(?:\s*<think>.*?</think>)+", re.DOTALL | re.IGNORECASE)
 _REASONING_PREFIX_RE = re.compile(
     r"^(?:let me think[^.]*\.|let's think[^.]*\.|reasoning:|thinking:|first,?\s+let me)",
     re.IGNORECASE,
@@ -33,6 +34,11 @@ _PUNCTUATION_FOLD = str.maketrans({
     "\u2026": "...",
     "\u00a0": " ",
 })
+
+
+def strip_leading_think(text: str) -> str:
+    """Drop the <think> blocks a reasoning model puts before its answer."""
+    return _LEADING_THINK_RE.sub("", text)
 
 
 class NormalizedText(BaseModel):
