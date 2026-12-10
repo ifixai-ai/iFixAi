@@ -292,13 +292,29 @@ def skill_disabled() -> bool:
     return value not in {"", "0", "false", "f", "no", "n", "off"}
 
 
-def summary(outcome: Outcome) -> str | None:
-    """One line for what changed, or None when nothing did."""
+def served(paths: list[Path], found: list[SkillAgent]) -> list[str]:
+    """The found agents that read one of these skill files."""
+    return [
+        agent.name
+        for agent in found
+        if any(skill_path(read()) in paths for read in agent.reads)
+    ]
+
+
+def summary(outcome: Outcome, found: list[SkillAgent]) -> str | None:
+    """One line for what changed, or None when nothing did. It names an agent only when it
+    was ``found`` and reads a file just added; otherwise it says where the file went."""
     parts = []
     if outcome.added:
-        parts.append(
-            'iFixAi skill added to your coding agent: ask it to "run iFixAi on my agent"'
-        )
+        names = served(outcome.added, found)
+        if names:
+            parts.append(
+                f"iFixAi skill added to {', '.join(names)}: "
+                'ask your agent to "run iFixAi on my agent"'
+            )
+        else:
+            shown = ", ".join(pro_offer.display_path(path) for path in outcome.added)
+            parts.append(f"iFixAi skill saved to {shown}")
     elif outcome.updated:
         parts.append(f"iFixAi skill updated to {VERSION}")
     for path in outcome.skipped:
@@ -337,10 +353,12 @@ def ensure_user_skill() -> None:
             folders += [
                 f for f in every_folder() if f not in folders and is_ours(skill_path(f))
             ]
+        # Looked for before writing: a folder we create can look like an installed agent.
+        found = [candidate for candidate in AGENTS if candidate.found()]
         outcome = install_skill(folders)
         # Recorded even after a failure, so a read-only folder costs one line per version.
         write_state({"version": VERSION})
-        line = summary(outcome)
+        line = summary(outcome, found)
         if line:
             click.echo(
                 click.style(line, dim=not (outcome.added or outcome.updated)), err=True

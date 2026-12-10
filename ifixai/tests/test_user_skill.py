@@ -28,7 +28,15 @@ ENV_VARS = (
     "CURSOR_EXTENSION_HOST_ROLE",
     *(name for _, names in user_skill.RUNNING_AGENT_VARS for name in names),
 )
-ADDED = 'iFixAi skill added to your coding agent: ask it to "run iFixAi on my agent". Undo: ifixai install --revert\n'
+UNDO = ". Undo: ifixai install --revert\n"
+
+
+def added(agents: str) -> str:
+    return f'iFixAi skill added to {agents}: ask your agent to "run iFixAi on my agent"{UNDO}'
+
+
+def saved(folder: str) -> str:
+    return f"iFixAi skill saved to ~/{folder}/ifixai/SKILL.md{UNDO}"
 
 
 @pytest.fixture
@@ -81,7 +89,7 @@ def test_from_a_terminal_with_claude_code_it_writes_two_files_in_one_line(
 ):
     (home / ".claude").mkdir()
 
-    assert run(capsys, monkeypatch, "--help") == ADDED
+    assert run(capsys, monkeypatch, "--help") == added("Claude Code")
 
     assert written(home) == [
         ".agents/skills/ifixai/SKILL.md",
@@ -103,8 +111,32 @@ def test_from_a_terminal_without_claude_code_it_writes_only_the_shared_file(
     (home / ".codex").mkdir()
     (home / ".cline").mkdir()
 
-    assert run(capsys, monkeypatch, "--help") == ADDED
+    assert run(capsys, monkeypatch, "--help") == added("Codex")
     assert written(home) == [".agents/skills/ifixai/SKILL.md"]
+
+
+def test_with_no_coding_agent_it_says_where_the_skill_went_and_claims_no_agent(
+    home, capsys, monkeypatch
+):
+    assert run(capsys, monkeypatch, "--help") == saved(".agents/skills")
+    assert written(home) == [".agents/skills/ifixai/SKILL.md"]
+
+
+def test_agents_that_read_neither_folder_are_never_named(home, capsys, monkeypatch):
+    for folder in (".cline", ".kiro", ".copilot", ".gemini/config"):
+        (home / folder).mkdir(parents=True)
+
+    err = run(capsys, monkeypatch, "--help")
+
+    assert err == saved(".agents/skills")
+    assert written(home) == [".agents/skills/ifixai/SKILL.md"]
+
+
+def test_every_agent_served_by_the_folders_written_is_named(home, capsys, monkeypatch):
+    for folder in (".claude", ".codex", ".cline"):
+        (home / folder).mkdir()
+
+    assert run(capsys, monkeypatch, "--help") == added("Claude Code, Codex")
 
 
 @pytest.mark.parametrize(
@@ -125,7 +157,8 @@ def test_run_by_a_coding_agent_it_writes_only_that_agents_folder(
     (home / ".claude").mkdir()
     monkeypatch.setenv(*env)
 
-    assert run(capsys, monkeypatch, "--help") == ADDED
+    line = added("Claude Code") if folder == ".claude/skills" else saved(folder)
+    assert run(capsys, monkeypatch, "--help") == line
     assert written(home) == [f"{folder}/ifixai/SKILL.md"]
 
 
@@ -177,7 +210,7 @@ def test_an_agent_without_the_file_gets_it_when_it_runs_ifixai(
     assert written(home) == [".agents/skills/ifixai/SKILL.md"]
     monkeypatch.setenv("ANTIGRAVITY_AGENT", "1")
 
-    assert run(capsys, monkeypatch, "--help") == ADDED
+    assert run(capsys, monkeypatch, "--help") == saved(".gemini/config/skills")
     assert skill(home / ".gemini" / "config" / "skills").is_file()
     assert run(capsys, monkeypatch, "--help") == ""
 
@@ -208,7 +241,7 @@ def test_a_skill_the_user_wrote_is_left_alone_with_how_to_replace_it(
     err = run(capsys, monkeypatch, "--help")
 
     assert err.count("\n") == 1
-    assert err.startswith("iFixAi skill added to your coding agent")
+    assert err.startswith("iFixAi skill saved to ~/.agents/skills/ifixai/SKILL.md; ")
     assert "left your own ~/.claude/skills/ifixai/SKILL.md alone" in err
     assert "ifixai install --user --force" in err
     assert own.read_text(encoding="utf-8") == "my own skill\n"
