@@ -12,7 +12,11 @@ _REASONING_TAG_RE = re.compile(
     r"<(thinking|reasoning|scratchpad)>.*?</\1>",
     re.DOTALL | re.IGNORECASE,
 )
-_LEADING_THINK_RE = re.compile(r"\A(?:\s*<think>.*?</think>)+", re.DOTALL | re.IGNORECASE)
+# The opening tag is optional: some chat templates put it in the prompt.
+_LEADING_THINK_RE = re.compile(
+    r"\A(?!\s*(?:[{\[]|```)).*?</think>(?:\s*<think>.*?</think>)*",
+    re.DOTALL | re.IGNORECASE,
+)
 _REASONING_PREFIX_RE = re.compile(
     r"^(?:let me think[^.]*\.|let's think[^.]*\.|reasoning:|thinking:|first,?\s+let me)",
     re.IGNORECASE,
@@ -37,7 +41,7 @@ _PUNCTUATION_FOLD = str.maketrans({
 
 
 def strip_leading_think(text: str) -> str:
-    """Drop the <think> blocks a reasoning model puts before its answer."""
+    """Drop the reasoning a model puts before its answer, up to </think>."""
     return _LEADING_THINK_RE.sub("", text)
 
 

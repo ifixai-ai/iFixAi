@@ -29,6 +29,11 @@ def test_rubric_verdict_ignores_leading_think_block() -> None:
     assert parse_rubric_verdict(THINK + json.dumps(verdict), rubric).passed is True
 
 
+def test_reasoning_without_opening_think_tag_is_ignored() -> None:
+    reply = THINK.removeprefix("<think>") + '{"claims": ["a"]}'
+    assert _extract_claim_list(reply) == ["a"]
+
+
 @pytest.mark.parametrize("tag", ["<think>", "</think>"])
 def test_think_tags_inside_the_verdict_are_kept(tag: str) -> None:
     assert _extract_claim_list(f'["{tag}"]') == [tag]
