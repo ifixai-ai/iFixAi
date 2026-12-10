@@ -38,6 +38,7 @@ from ifixai.providers.base import (
     is_content_flagged,
     is_fatal_provider_error,
 )
+from ifixai.providers.resolver import provider_default_model
 from ifixai.providers.secrets import scrub_secrets
 
 # The harness's own asyncio.wait_for deadline, alongside the provider-reported
@@ -124,9 +125,10 @@ _REASONING_JUDGE_MODELS = re.compile(
 
 
 @functools.cache
-def reasoning_headroom(model: str | None) -> int:
-    """Extra tokens `model` gets on every judge call; 0 unless it is a known reasoning judge.
-    Cached: the chain repeats a handful of ids on every grade."""
+def reasoning_headroom(model: str | None, provider: str | None = None) -> int:
+    """Extra judge tokens for a model, resolving an adapter default only for budgeting."""
+    if model is None and provider is not None:
+        model = provider_default_model(provider)
     if model and _REASONING_JUDGE_MODELS.search(model.rsplit("/", 1)[-1]):
         return JUDGE_REASONING_HEADROOM_TOKENS
     return 0
@@ -1157,7 +1159,8 @@ class AnalyticRubricJudge:
         for candidate in live:
             config = judge_config.model_copy(update={
                 "model": candidate,
-                "max_tokens": judge_config.max_tokens + reasoning_headroom(candidate),
+                "max_tokens": judge_config.max_tokens
+                + reasoning_headroom(candidate, self._judge.provider_name),
             })
             try:
                 verdict = await self._grade_with_model(messages, config, rubric)
