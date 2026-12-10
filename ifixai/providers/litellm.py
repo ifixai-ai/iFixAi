@@ -31,7 +31,7 @@ from ifixai.providers.base import (
 )
 from ifixai.providers.http import content_flag_refusal
 
-DEFAULT_MODEL = "openai/gpt-4o"
+DEFAULT_MODEL = "openai/gpt-6-luna"
 
 
 def _auth_refusal(endpoint: str, exc: Exception) -> ProviderError:
