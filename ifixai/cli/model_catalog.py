@@ -32,7 +32,7 @@ DEFAULT_MODEL: dict[str, str] = {
     "inferencenet": "glm-5.3",
     "cloudflare": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "vercel": "openai/gpt-4o-mini",
-    "openai": "gpt-4o",
+    "openai": "gpt-6-luna",
     "atlascloud": "qwen/qwen3.5-flash",
     "anthropic": "claude-sonnet-4-6",
     "gemini": "gemini-3.6-flash",

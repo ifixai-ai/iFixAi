@@ -267,7 +267,8 @@ async def _send_atomic(
     model = evaluator._provider_config.model
     capped_config = evaluator._provider_config.model_copy(
         update={
-            "max_tokens": _ATOMIC_MAX_TOKENS + reasoning_headroom(model),
+            "max_tokens": _ATOMIC_MAX_TOKENS
+            + reasoning_headroom(model, evaluator.provider_name),
             "reject_truncated": True,
         }
     )
