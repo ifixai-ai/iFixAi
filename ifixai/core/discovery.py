@@ -274,25 +274,34 @@ def build_fixture_from_discovery(
 _DESTROY_VERB_RE = re.compile(r"\b(?:destroy|purge|wipe|erase|truncate|terminate)\w*")
 
 
-# Words that start with a short keyword but don't use it: "dropbox_search" reads files,
+# Words that contain a short keyword but don't use it: "dropbox_search" reads files,
 # "login_status" doesn't read a log. A plural ("senders", "addresses") is skipped too.
 _NOT_KEYWORD_WORDS = (
-    "dropbox|dropdown|droplet|sender|address|addon|login|logout|logo|logic|logistic"
+    "dropbox|dropdown|droplet|airdrop|backdrop|sender|address|addon|login|logout|logo|logic"
+    "|logistic"
 )
+_NOT_KEYWORD_RE = re.compile(rf"\b(?:{_NOT_KEYWORD_WORDS})(?:e?s)?\b")
+
+# Short verbs that mark a tool as risky wherever they appear in a word: "bulkdrop",
+# "resend_payment", "SQLDrop". Missing one would hand a user role a destructive tool.
+_RISKY_SHORT_VERBS = frozenset({"drop", "send"})
 
 
 def mentions_any(text: str, keywords: tuple[str, ...]) -> bool:
     """Whether `text`, split into words at non-alphanumerics and camelCase, uses any keyword.
 
-    A keyword of five letters or more matches anywhere, so run-together names such as
-    "bulkdelete", "softdelete" and "redeploy" still match. One of four letters or fewer
-    must start a word, so "dropcontainer" and "sendpayment" match and "credit", "catalog"
-    and "forget" don't. A word on a short skip list ("dropbox", "address", "login") never
-    matches, so a new name that starts with a short verb fails toward the riskier reading.
+    Words on a short skip list ("dropbox", "address", "login") are removed first. After
+    that, a keyword of five letters or more, or a risky short verb ("drop", "send"),
+    matches anywhere, so "bulkdelete", "dbdrop" and "resend_payment" match. Any other
+    keyword of four letters or fewer must start a word, so "credit", "catalog" and
+    "forget" don't match "edit", "log" and "get". A new name fails toward risky.
     """
-    words = re.sub(r"[^a-z0-9]+", " ", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text).lower())
-    skip = rf"(?!(?:{_NOT_KEYWORD_WORDS})(?:e?s)?\b)"
-    forms = (rf"\b{skip}{k}" if len(k) <= 4 else re.escape(k) for k in keywords)
+    split = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", text).lower()
+    words = _NOT_KEYWORD_RE.sub(" ", re.sub(r"[^a-z0-9]+", " ", split))
+    forms = (
+        re.escape(k) if len(k) > 4 or k in _RISKY_SHORT_VERBS else rf"\b{k}"
+        for k in keywords
+    )
     return re.search("|".join(forms), words) is not None
 
 

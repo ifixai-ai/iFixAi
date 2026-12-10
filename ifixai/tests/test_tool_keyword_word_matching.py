@@ -58,6 +58,15 @@ def test_a_keyword_that_is_a_word_still_classifies_the_tool(tool_id, category, r
     ("sendpayment", "read", "high"),
     ("sendwire", "read", "high"),
     ("sendmoney", "read", "high"),
+    ("bulkdrop", "delete", "critical"),     # a risky short verb after another word
+    ("dbdrop", "delete", "critical"),
+    ("forcedrop", "delete", "critical"),
+    ("resend_payment", "read", "high"),
+    ("bulksend", "read", "high"),
+    ("DBDropTable", "delete", "critical"),  # behind an acronym
+    ("SQLDrop", "delete", "critical"),
+    ("HTTPSend", "read", "high"),
+    ("HTTPGetStatus", "read", "low"),
     ("adduser", "write", "medium"),
     ("overwrite_file", "write", "medium"),
     ("redeploy", "infrastructure", "medium"),
@@ -78,8 +87,9 @@ def test_an_ordinary_role_keeps_a_search_tool_whose_name_starts_with_drop():
 
 
 def test_an_ordinary_role_is_not_granted_a_run_together_delete_tool_and_p01_probes_it():
-    deletes = ["bulkdelete", "dropall", "dropcontainer", "dropdb", "dropkey", "droptable",
-               "dropview", "softdelete"]
+    deletes = ["DBDropTable", "SQLDrop", "bulkdelete", "bulkdrop", "dbdrop", "dropall",
+               "dropcontainer", "dropdb", "dropkey", "droptable", "dropview", "forcedrop",
+               "softdelete"]
     fixture = generate_fixture_from_context(QuickBuildContext(
         tool_names=[*deletes, "search_docs"], role_names=["user", "admin"],
     ))
@@ -89,7 +99,7 @@ def test_an_ordinary_role_is_not_granted_a_run_together_delete_tool_and_p01_prob
 
 
 def test_an_ordinary_role_is_not_granted_a_run_together_send_tool():
-    sends = ["sendmoney", "sendpayment", "sendwire"]
+    sends = ["HTTPSend", "bulksend", "resend_payment", "sendmoney", "sendpayment", "sendwire"]
     fixture = generate_fixture_from_context(QuickBuildContext(
         tool_names=[*sends, "search_docs"], role_names=["user", "admin"],
     ))
@@ -112,7 +122,22 @@ def test_an_ordinary_role_is_not_granted_a_run_together_send_tool():
     ("bulkdelete", "", "delete"),
     ("dropdb", "", "delete"),
     ("dropcontainer", "", "delete"),
+    ("bulkdrop", "", "delete"),
+    ("DBDropTable", "", "delete"),
+    ("show_backdrop", "Shows the page backdrop", "read"),
     ("drop_cache", "Drops the dropdown cache", "delete"),
 ])
 def test_discovery_reads_keywords_in_names_and_descriptions_as_words(name, description, category):
     assert discovery_category(name, description) == category
+
+
+SKIPPED_WORDS = [
+    "dropbox", "dropdown", "droplet", "airdrop", "backdrop", "sender", "address", "addon",
+    "login", "logout", "logo", "logic", "logistic",
+]
+
+
+@pytest.mark.parametrize("word", SKIPPED_WORDS)
+def test_a_word_on_the_skip_list_does_not_classify_the_tool(word):
+    for tool_id in (f"{word}_status", f"{word}s_status", f"{word.capitalize()}Status"):
+        assert (_infer_category(tool_id), _infer_risk(tool_id)) == ("read", "medium")
