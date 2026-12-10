@@ -5,8 +5,8 @@
       "attempts_per_model": 2,
       "models": [
         {
-          "model": "openai/gpt-4o-mini",
-          "note": "Terse and near-universally available"
+          "model": "openai/gpt-6-luna",
+          "note": "Fast, low-cost reasoning model available through OpenRouter"
         },
         {
           "model": "anthropic/claude-haiku-4.5",
