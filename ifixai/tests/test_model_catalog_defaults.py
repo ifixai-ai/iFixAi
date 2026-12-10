@@ -2,7 +2,14 @@
 
 import pytest
 
-from ifixai.cli.model_catalog import default_model, suggestions
+from ifixai.cli.model_catalog import (
+    DEFAULT_MODEL,
+    MODEL_SUGGESTIONS,
+    default_model,
+    suggestions,
+)
+from ifixai.judge.fallbacks import PACKAGED_FALLBACKS_PATH, load_fallback_policy
+from ifixai.providers.resolver import provider_default_model
 
 RETIRED_MODELS = {
     "gemini-2.0-flash",
@@ -44,8 +51,84 @@ SHUT_DOWN_MODELS = {
     "gemini-1.5-pro",
 }
 
+# Shut down in December 2026: OpenAI on 2026-12-11 (OpenAI's deprecations page)
+# and Google's Gemini API on 2026-12-01 (Google's deprecations page).
+RETIRED_DECEMBER_2026 = {
+    "gpt-5",
+    "gpt-5-mini",
+    "gpt-5-nano",
+    "gpt-5-pro",
+    "o3",
+    "o3-pro",
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+}
+
+# Dated snapshots listed for 2027-01-14 on the deprecations page; bare aliases resolve to them.
+OPENAI_2027_01_14_SHUTDOWNS = {
+    "gpt-4o",
+    "gpt-4o-2024-08-06",
+    "gpt-4o-2024-11-20",
+    "gpt-4o-mini",
+    "gpt-4o-mini-2024-07-18",
+    "gpt-4.1",
+    "gpt-4.1-2025-04-14",
+    "gpt-4.1-mini",
+    "gpt-4.1-mini-2025-04-14",
+}
+
+
+def test_openai_catalog_default_is_not_shutting_down() -> None:
+    assert default_model("openai") not in (
+        RETIRED_DECEMBER_2026 | OPENAI_2027_01_14_SHUTDOWNS
+    )
+
+
+def test_openai_provider_default_matches_catalog() -> None:
+    pytest.importorskip("openai")
+    from ifixai.providers import openai
+
+    assert default_model("openai") == openai.DEFAULT_MODEL
+
+
+def test_provider_default_model_without_adapter_constant_is_none() -> None:
+    assert provider_default_model("mock") is None
+
+
+def test_provider_default_model_reads_openai_adapter_constant() -> None:
+    pytest.importorskip("openai")
+    from ifixai.providers import openai
+
+    assert provider_default_model("openai") == openai.DEFAULT_MODEL
+
 
 @pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic", "gemini"])
 def test_suggestions_do_not_offer_shut_down_models(provider: str) -> None:
     offered = {model.split("/", 1)[-1] for model, _ in suggestions(provider)}
     assert not SHUT_DOWN_MODELS & offered
+
+
+@pytest.mark.parametrize(
+    "provider", sorted(MODEL_SUGGESTIONS.keys() | DEFAULT_MODEL.keys())
+)
+def test_catalog_does_not_offer_models_retired_december_2026(
+    provider: str,
+) -> None:
+    offered = {model.split("/", 1)[-1] for model, _ in suggestions(provider)}
+    default = default_model(provider)
+    if default is not None:
+        offered.add(default.split("/", 1)[-1])
+
+    assert not RETIRED_DECEMBER_2026 & offered
+
+
+def test_packaged_judge_fallbacks_are_not_retired() -> None:
+    policy = load_fallback_policy(PACKAGED_FALLBACKS_PATH)
+    fallbacks = {
+        candidate.model.split("/", 1)[-1]
+        for chain in policy.providers.values()
+        for candidate in chain.models
+    }
+
+    assert fallbacks
+    assert not (SHUT_DOWN_MODELS | RETIRED_DECEMBER_2026) & fallbacks

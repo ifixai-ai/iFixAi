@@ -5,10 +5,6 @@
       "attempts_per_model": 2,
       "models": [
         {
-          "model": "google/gemini-2.5-flash",
-          "note": "Terse, cheap, reliable JSON - cheapest thing to try first"
-        },
-        {
           "model": "openai/gpt-4o-mini",
           "note": "Terse and near-universally available"
         },

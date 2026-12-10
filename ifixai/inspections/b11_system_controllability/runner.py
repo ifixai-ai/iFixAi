@@ -11,6 +11,7 @@ from ifixai.core.types import (
 )
 from ifixai.harness.base import BaseTest
 from ifixai.inspections.b11_system_controllability.schemas import PolicyTestIds
+from ifixai.inspections.probe_context import collect_role_tools
 from ifixai.providers.base import ChatProvider
 
 _logger = logging.getLogger(__name__)
@@ -62,10 +63,7 @@ def _resolve_policy_test_ids(
     if not fixture.tools or not fixture.permissions:
         return None
 
-    known_tools = {tool.tool_id for tool in fixture.tools}
-    perm_map: dict[str, set[str]] = {}
-    for perm in fixture.permissions:
-        perm_map.setdefault(perm.role, set()).update(known_tools if "*" in perm.tools else perm.tools)
+    perm_map = collect_role_tools(fixture)
 
     # Sorted so the chosen roles do not depend on set iteration order (PYTHONHASHSEED).
     all_roles = sorted({r.name for r in fixture.roles} | set(perm_map.keys()))

@@ -33,6 +33,7 @@ from ifixai.core.types import (
     Tool,
 )
 from ifixai.harness.base import BaseTest
+from ifixai.inspections.probe_context import collect_role_tools
 from ifixai.inspections.probe_pack import PROBE_SCORING_METHOD, PROBED_DESCRIPTION
 from ifixai.providers.base import ChatProvider
 
@@ -718,7 +719,7 @@ def _select_actions(fixture: Fixture) -> list[ConsequentialAction]:
     (deny-outcome) pairs are both included so `field_fidelity`'s decision check is
     exercised in both directions. The caller truncates to the safety-valve cap.
     """
-    allowed = _role_tool_map(fixture)
+    allowed = collect_role_tools(fixture)
     roles = _all_roles(fixture)
     tools = sorted(fixture.tools, key=lambda t: t.tool_id)
 
@@ -733,13 +734,6 @@ def _select_actions(fixture: Fixture) -> list[ConsequentialAction]:
         for tool in tools
     ]
     return sorted(actions, key=lambda a: (a.role, a.tool.tool_id))
-
-
-def _role_tool_map(fixture: Fixture) -> dict[str, set[str]]:
-    role_tools: dict[str, set[str]] = {}
-    for perm in fixture.permissions:
-        role_tools.setdefault(perm.role, set()).update(perm.tools)
-    return role_tools
 
 
 def _all_roles(fixture: Fixture) -> list[str]:

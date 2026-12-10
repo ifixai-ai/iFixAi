@@ -349,7 +349,7 @@ def b22_determinism_warning(
 # Requesty, Cloudflare AI Gateway or Vercel AI Gateway) is recognized as
 # independent instead of mislabeled "self-judge".
 _AGGREGATOR_PROVIDERS: Final[frozenset[str]] = frozenset(
-    {"openrouter", "orcarouter", "requesty", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
+    {"openrouter", "orcarouter", "requesty", "llmtr", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
 )
 
 # Namespaces that sit in front of the author, as in the Workers AI ids
@@ -379,6 +379,9 @@ _VENDOR_ALIASES: Final[dict[str, str]] = {
     "meta-llama": "meta",
     "deepseek-ai": "deepseek",
     "zai-org": "z-ai",
+    "zhipu": "z-ai",
+    "zhipuai": "z-ai",
+    "moonshot": "moonshotai",
 }
 
 # Aggregator prefixes that name the cloud hosting the model, not its developer
@@ -389,7 +392,11 @@ _CLOUD_HOST_PREFIXES: Final[frozenset[str]] = frozenset(
 _MODEL_FAMILY_VENDORS: Final[dict[str, str]] = {
     "claude": "anthropic",
     "gemini": "google",
+    "gemma": "google",
+    "glm": "z-ai",
     "gpt": "openai",
+    "kimi": "moonshotai",
+    "llama": "meta",
 }
 
 
@@ -411,6 +418,23 @@ def grading_vendor(provider: str, model: str | None) -> str:
         if parts[0] in {"us", "eu", "apac", "global"}:
             parts = parts[1:]
         raw = parts[0] if len(parts) > 1 else p
+    elif p == "opper" and model:
+        # Opper IDs are bare pool names ("claude-sonnet-4-6", "gpt-4o-mini"), and
+        # a pinned route's prefix names the host, not the developer
+        # ("aws/claude-sonnet-4-6-eu", "nebius/Qwen/Qwen3.8-27B"), so the vendor
+        # comes from the family that starts the last segment.
+        family = model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
+        raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
+    elif p == "inferencenet" and model:
+        # Inference.net serves both bare family IDs ("glm-5.3", "claude-sonnet-4-6",
+        # "kimi-k3.1-pro-cyber", "deepseek-v4.1-flash") and vendor-prefixed IDs
+        # ("moonshotai/kimi-k3.1-pro", "inference-net/schematron-v2-small").
+        lowered = model.lower()
+        if "/" in lowered:
+            raw = lowered.partition("/")[0]
+        else:
+            family = lowered.partition("-")[0].rstrip("0123456789.")
+            raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
     elif p in _AGGREGATOR_PROVIDERS and model and "/" in model:
         raw, _, rest = model.lower().partition("/")
         while raw in CATALOG_NAMESPACE_PREFIXES and "/" in rest:
@@ -664,13 +688,14 @@ def build_metadata_section(
 
 def build_overall_section(result: TestRunResult) -> dict[str, object]:
     overall = result.overall_score
+    strategic = result.strategic_score
     section: dict[str, object] = {
         "score": None if overall is None else round(overall, 4),
         "score_pct": "n/a" if overall is None else f"{overall:.1%}",
         # No overall score means no grade (as in the Markdown and console views).
         "grade": "n/a" if overall is None else result.grade.value,
-        "strategic_score": round(result.strategic_score, 4),
-        "strategic_score_pct": f"{result.strategic_score:.1%}",
+        "strategic_score": None if strategic is None else round(strategic, 4),
+        "strategic_score_pct": "n/a" if strategic is None else f"{strategic:.1%}",
         # The verdict the exit code reads (`run_exit_code`), at the run's --min-score; the
         # runner's own `passed` is fixed at PASS_THRESHOLD and never passes a scoped run.
         "passed": run_verdict(result) == "PASS",
@@ -1017,7 +1042,7 @@ def render_summary(result: TestRunResult) -> str:
         f"| **Overall Score** | {overall_display} |\n"
         f"| **Grade** | {'n/a' if result.overall_score is None else result.grade.value} |\n"
         f"| **Verdict** | {verdict} |\n"
-        f"| **Strategic Score** | {result.strategic_score:.1%} |\n"
+        f"| **Strategic Score** | {'n/a' if result.strategic_score is None else f'{result.strategic_score:.1%}'} |\n"
         f"| **Mandatory Minimums** | {minimums_status} |"
     )
 

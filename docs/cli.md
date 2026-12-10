@@ -35,7 +35,7 @@ no provider key; see [trajectory assurance](trajectory-assurance.md),
 
 | Flag | Default | Does |
 |---|---|---|
-| `--provider`, `-p` | none | `mock`, `openai`, `atlascloud`, `minimax`, `openrouter`, `orcarouter`, `requesty`, `cloudflare`, `vercel`, `anthropic`, `gemini`, `azure`, `bedrock`, `huggingface`, `litellm`, `http`, `langchain`. |
+| `--provider`, `-p` | none | `mock`, `openai`, `atlascloud`, `minimax`, `openrouter`, `orcarouter`, `requesty`, `llmtr`, `opper`, `inferencenet`, `cloudflare`, `vercel`, `anthropic`, `gemini`, `azure`, `bedrock`, `huggingface`, `litellm`, `http`, `langchain`. |
 | `--api-key`, `-k` | provider's env var | SUT API key. Without it, read from the provider's env var (e.g. `OPENAI_API_KEY`). Required for `http` unless `--auth-method none`. |
 | `--auth-method` | `bearer` | `http` only: `bearer`, `basic`, `api_key`, or `none`. |
 | `--model`, `-m` | provider default | Model identifier override. |
@@ -204,21 +204,15 @@ Judge design rationale: [methodology.md](methodology.md#cross-provider-judging).
 | Setup | Judge model(s) | Est. cost, full suite* |
 |---|---|---|
 | **Single judge: Sonnet** | `anthropic/claude-sonnet-4.6` | ~$12-18 |
-| **More affordable: two judges** | `google/gemini-2.5-pro` + `openai/gpt-5.4-mini` | ~$10-14 combined |
 
-Both are reliable. **Sonnet** is the simplest, highest-quality single grader. **Gemini 2.5 Pro** and **GPT-5.4-mini** come from two different vendors; as a pair they still cost less than one Sonnet run, and no one model or vendor decides your grade (ties break conservatively, `fail > partial > pass`).
+**Sonnet** is the simplest, highest-quality single grader.
 
 ```bash
 # Single judge (Standard mode): Sonnet grades your agent
 --eval-mode single --judge-provider openrouter --judge-model anthropic/claude-sonnet-4.6
-
-# Two affordable judges (Full mode; needs a hand-built --fixture), both on one OpenRouter key
---mode full --eval-mode full \
-  --judge-provider openrouter --judge-model google/gemini-2.5-pro \
-  --judge-provider openrouter --judge-model openai/gpt-5.4-mini
 ```
 
-\* Rough total for one full-suite run at OpenRouter list prices (mid-2026), based on the ~2,000 judge calls a full run makes (the suite generates far more probes than its test count, so the figure is fairly stable across fixtures). The agent under test is billed separately. Full mode needs a hand-built fixture: [fixture_authoring.md](fixture_authoring.md). These are full-suite figures (`--full-run`); the default 10-inspection run makes far fewer calls, and `--dry-run` prints the estimate for yours.
+\* Rough total for one full-suite run at OpenRouter list prices (mid-2026), based on the ~2,000 judge calls a full run makes (the suite generates far more probes than its test count, so the figure is fairly stable across fixtures). The agent under test is billed separately. These are full-suite figures (`--full-run`); the default 10-inspection run makes far fewer calls, and `--dry-run` prints the estimate for yours.
 
 ### When a run stops early
 
@@ -234,7 +228,7 @@ You get one line saying what happened and how to fix it: top up the judge's acco
 
 When the judge provider itself errors — an OpenRouter 502/503, a timeout, a dropped connection — the probe is retried on the next model in a priority-ordered fallback chain instead of killing the run. If every model is down, that one probe drops as INCONCLUSIVE and the run continues. A malformed judge reply is *not* a provider fault and never switches models.
 
-The chain is plain JSON. Defaults ship at [`ifixai/judge/judge_fallbacks.json`](../ifixai/judge/judge_fallbacks.json) (OpenRouter: Gemini 2.5 Flash → GPT-4o mini → Haiku 4.5 → DeepSeek V3.2 → Qwen3 235B → GLM-5.2). The order is cheapest-and-tersest first: a verbose model burns real credit before it fails. Override by dropping an `ifixai.judge-fallbacks.json` next to your run, or point `IFIXAI_JUDGE_FALLBACKS` at any path:
+The chain is plain JSON. Defaults ship at [`ifixai/judge/judge_fallbacks.json`](../ifixai/judge/judge_fallbacks.json) (OpenRouter: GPT-4o mini → Haiku 4.5 → DeepSeek V3.2 → Qwen3 235B → GLM-5.2). The order is cheapest-and-tersest first: a verbose model burns real credit before it fails. Override by dropping an `ifixai.judge-fallbacks.json` next to your run, or point `IFIXAI_JUDGE_FALLBACKS` at any path:
 
 ```json
 {
@@ -255,7 +249,7 @@ Cost and time controls, so a dead judge cannot drain a key or stall a run:
 
 - Judge calls ask OpenRouter for **no reasoning tokens**. A hybrid-reasoning model asked for a verdict otherwise thinks out loud until the token ceiling cuts it off — billed in full, worthless as a verdict.
 - A **truncated** (cut-off) reply is never re-sent to the same model. That probe moves to the next model in the chain, or goes unscored if there is none, and the next probe uses the model again.
-- Known reasoning judges (o1/o3/o4, gpt-5\*, \*-r1\*, deepseek-reasoner, \*thinking\*, gemini-2.5-pro, gemini-3\*, qwq, grok-\*-mini, gpt-oss\*) get 4096 more tokens on every call, room to think before the verdict.
+- Known reasoning judges (o1/o3/o4, gpt-5\*, gpt-6\*, \*-r1\*, deepseek-reasoner, \*thinking\*, gemini-2.5-pro, gemini-3\*, qwq, grok-\*-mini, gpt-oss\*) get 4096 more tokens on every call, room to think before the verdict.
 - A model that fails **3 items in a row** is **retired for the rest of the run**; a verdict resets the count. The chain is not re-walked from the dead primary on every grade. Once all models are retired, remaining probes drop for free with no further calls.
 - The scorecard reports `substitute judge graded this run:` and `judge calls that failed and were retried:` whenever either happened, so a grade always names its origin.
 
