@@ -1255,7 +1255,7 @@ def run(
             click.style(
                 "Error: --eval-mode full requires >=2 --judge-provider flags.\n"
                 "Example: --judge-provider anthropic --judge-api-key $K1 --judge-model claude-sonnet-4-6 \\\n"
-                "         --judge-provider openai --judge-api-key $K2 --judge-model gpt-4o",
+                "         --judge-provider openai --judge-api-key $K2 --judge-model gpt-6-luna",
                 fg="red",
             )
         )

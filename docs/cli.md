@@ -235,7 +235,7 @@ The chain is plain JSON. Defaults ship at [`ifixai/judge/judge_fallbacks.json`](
   "providers": {
     "openrouter": {
       "attempts_per_model": 2,
-      "models": [{ "model": "z-ai/glm-5.2" }, { "model": "openai/gpt-4o-mini" }]
+      "models": [{ "model": "z-ai/glm-5.2" }, { "model": "openai/gpt-6-luna" }]
     }
   }
 }
@@ -259,7 +259,7 @@ Cost and time controls, so a dead judge cannot drain a key or stall a run:
 
 ```yaml
 provider: openai
-model: gpt-4o
+model: gpt-6-luna
 api_key_env: OPENAI_API_KEY
 suite: all
 judges:
