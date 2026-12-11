@@ -13,6 +13,7 @@ ADAPTERS = [
     ("llmtr", "LLMTRProvider", "_clients"),
     ("opper", "OpperProvider", "_clients"),
     ("inferencenet", "InferenceNetProvider", "_clients"),
+    ("atmorouter", "AtmoRouterProvider", "_clients"),
     ("cloudflare", "CloudflareAIGatewayProvider", "clients"),
     ("vercel", "VercelAIGatewayProvider", "clients"),
 ]
