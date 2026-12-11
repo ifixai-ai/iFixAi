@@ -9,7 +9,7 @@ from ifixai.api import run_inspections
 result = asyncio.run(run_inspections(
     provider="openai",
     api_key="sk-...",
-    model="gpt-4o",
+    model="gpt-6-luna",
     fixture="default",
     system_name="my-agent",
 ))
