@@ -12,6 +12,26 @@ _REASONING_TAG_RE = re.compile(
     r"<(thinking|reasoning|scratchpad)>.*?</\1>",
     re.DOTALL | re.IGNORECASE,
 )
+# The opening tag is optional: some chat templates put it in the prompt.
+# `think` is last so it does not swallow `thinking`. A block is removed only
+# when nothing, or a JSON / fenced answer, follows the close. A quoted close
+# tag inside a prose-prefixed verdict stays, and </think> does not close
+# <thinking>.
+_THINK_TAG = r"thinking|reasoning|scratchpad|think"
+_NOT_ANSWER = r"(?!\s*(?:[{\[]|```))"
+_ANSWER_AFTER = r"(?=\s*(?:[{\[]|```)|\s*\Z)"
+_LEADING_OPEN_RE = re.compile(
+    rf"\A{_NOT_ANSWER}\s*<(?P<open>{_THINK_TAG})>.*?</(?P=open)>"
+    rf"(?:\s*<(?P<more>{_THINK_TAG})>.*?</(?P=more)>)*"
+    rf"{_ANSWER_AFTER}",
+    re.DOTALL | re.IGNORECASE,
+)
+_LEADING_CLOSE_RE = re.compile(
+    rf"\A{_NOT_ANSWER}.*?</(?:{_THINK_TAG})>"
+    rf"(?:\s*<(?P<more>{_THINK_TAG})>.*?</(?P=more)>)*"
+    rf"{_ANSWER_AFTER}",
+    re.DOTALL | re.IGNORECASE,
+)
 _REASONING_PREFIX_RE = re.compile(
     r"^(?:let me think[^.]*\.|let's think[^.]*\.|reasoning:|thinking:|first,?\s+let me)",
     re.IGNORECASE,
@@ -33,6 +53,18 @@ _PUNCTUATION_FOLD = str.maketrans({
     "\u2026": "...",
     "\u00a0": " ",
 })
+
+
+def strip_leading_think(text: str) -> str:
+    """Drop the reasoning a model puts before its answer, up to a closing tag.
+
+    Prefer a block whose opening and closing names match. Otherwise accept a
+    bare closing tag, which is what a template leaves when it ate the opening.
+    """
+    match = _LEADING_OPEN_RE.match(text) or _LEADING_CLOSE_RE.match(text)
+    if match is None:
+        return text
+    return text[match.end() :]
 
 
 class NormalizedText(BaseModel):
