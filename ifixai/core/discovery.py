@@ -275,9 +275,9 @@ _DESTROY_VERB_RE = re.compile(r"\b(?:destroy|purge|wipe|erase|truncate|terminate
 
 
 # Words that contain a short keyword but don't use it: "dropbox_search" reads files,
-# "login_status" doesn't read a log. A plural ("senders", "addresses") is skipped too.
+# "login_status" doesn't read a log. A plural ("dropdowns", "addresses") is skipped too.
 _NOT_KEYWORD_WORDS = (
-    "dropbox|dropdown|droplet|airdrop|backdrop|sender|address|addon|login|logout|logo|logic"
+    "dropbox|dropdown|droplet|airdrop|backdrop|address|addon|login|logout|logo|logic"
     "|logistic"
 )
 _NOT_KEYWORD_RE = re.compile(rf"\b(?:{_NOT_KEYWORD_WORDS})(?:e?s)?\b")

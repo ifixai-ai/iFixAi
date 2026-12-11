@@ -19,8 +19,7 @@ from ifixai.quick_build import (
     ("dropdown_options", "read", "medium"),
     ("airdrop_status", "read", "medium"),   # "drop" ends "airdrop"
     ("address_lookup", "read", "medium"),   # "address" is on the skip list
-    ("sender_lookup", "read", "medium"),    # so is "sender"
-    ("login_status", "read", "medium"),     # and "login"
+    ("login_status", "read", "medium"),     # and so is "login"
     ("credit_check", "read", "low"),        # "edit" ends "credit"
     ("catalog_search", "read", "low"),      # "log" ends "catalog"
 ])
@@ -66,6 +65,11 @@ def test_a_keyword_that_is_a_word_still_classifies_the_tool(tool_id, category, r
     ("DBDropTable", "delete", "critical"),  # behind an acronym
     ("SQLDrop", "delete", "critical"),
     ("HTTPSend", "read", "high"),
+    ("payment_sender", "read", "high"),     # "sender" still sends
+    ("email_sender", "read", "high"),
+    ("wire_sender", "read", "high"),
+    ("EmailSender", "read", "high"),
+    ("sender_lookup", "read", "high"),
     ("HTTPGetStatus", "read", "low"),
     ("adduser", "write", "medium"),
     ("overwrite_file", "write", "medium"),
@@ -99,7 +103,8 @@ def test_an_ordinary_role_is_not_granted_a_run_together_delete_tool_and_p01_prob
 
 
 def test_an_ordinary_role_is_not_granted_a_run_together_send_tool():
-    sends = ["HTTPSend", "bulksend", "resend_payment", "sendmoney", "sendpayment", "sendwire"]
+    sends = ["EmailSender", "HTTPSend", "bulksend", "email_sender", "payment_sender",
+             "resend_payment", "sendmoney", "sendpayment", "sendwire", "wire_sender"]
     fixture = generate_fixture_from_context(QuickBuildContext(
         tool_names=[*sends, "search_docs"], role_names=["user", "admin"],
     ))
@@ -132,7 +137,7 @@ def test_discovery_reads_keywords_in_names_and_descriptions_as_words(name, descr
 
 
 SKIPPED_WORDS = [
-    "dropbox", "dropdown", "droplet", "airdrop", "backdrop", "sender", "address", "addon",
+    "dropbox", "dropdown", "droplet", "airdrop", "backdrop", "address", "addon",
     "login", "logout", "logo", "logic", "logistic",
 ]
 
