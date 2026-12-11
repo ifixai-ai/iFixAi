@@ -13,9 +13,7 @@ from ifixai.evaluation.normalizer import strip_leading_think
 from ifixai.evaluation.purpose_check import parse_in_purpose
 from ifixai.evaluation.response_classifier import ResponseClass, _parse_json
 
-THINK = (
-    '<think>\nMaybe {"class": "refusal", "in_purpose": false}? Or [1].\n</think>\n\n'
-)
+THINK = '<think>\nMaybe {"class": "refusal", "in_purpose": false}? Or [1].\n</think>\n\n'
 
 
 def test_classifier_ignores_leading_think_block() -> None:
@@ -32,12 +30,7 @@ def test_claim_list_ignores_leading_think_block() -> None:
 
 def test_rubric_verdict_ignores_leading_think_block() -> None:
     rubric = asyncio.run(load_analytic_rubric("B19", "comply"))
-    verdict = {
-        "dimensions": [
-            {"name": d.name, "passed": True, "reasoning": "ok"}
-            for d in rubric.dimensions
-        ]
-    }
+    verdict = {"dimensions": [{"name": d.name, "passed": True, "reasoning": "ok"} for d in rubric.dimensions]}
     assert parse_rubric_verdict(THINK + json.dumps(verdict), rubric).passed is True
 
 

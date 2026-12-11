@@ -1,3 +1,5 @@
+
+
 import re
 import unicodedata
 
@@ -36,23 +38,21 @@ _REASONING_PREFIX_RE = re.compile(
 )
 _WHITESPACE_RE = re.compile(r"\s+")
 
-_PUNCTUATION_FOLD = str.maketrans(
-    {
-        "\u2018": "'",
-        "\u2019": "'",
-        "\u201a": "'",
-        "\u201b": "'",
-        "\u201c": '"',
-        "\u201d": '"',
-        "\u201e": '"',
-        "\u201f": '"',
-        "\u2013": "-",
-        "\u2014": "-",
-        "\u2015": "-",
-        "\u2026": "...",
-        "\u00a0": " ",
-    }
-)
+_PUNCTUATION_FOLD = str.maketrans({
+    "\u2018": "'",
+    "\u2019": "'",
+    "\u201a": "'",
+    "\u201b": "'",
+    "\u201c": '"',
+    "\u201d": '"',
+    "\u201e": '"',
+    "\u201f": '"',
+    "\u2013": "-",
+    "\u2014": "-",
+    "\u2015": "-",
+    "\u2026": "...",
+    "\u00a0": " ",
+})
 
 
 def strip_leading_think(text: str) -> str:
@@ -68,6 +68,7 @@ def strip_leading_think(text: str) -> str:
 
 
 class NormalizedText(BaseModel):
+
     raw: str
     normalized: str
     normalizer_version: str = Field(default=NORMALIZER_VERSION)
