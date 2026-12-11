@@ -425,10 +425,11 @@ def grading_vendor(provider: str, model: str | None) -> str:
         # comes from the family that starts the last segment.
         family = model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
         raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
-    elif p == "inferencenet" and model:
+    elif p in ("inferencenet", "atlara") and model:
         # Inference.net serves both bare family IDs ("glm-5.3", "claude-sonnet-4-6",
         # "kimi-k3.1-pro-cyber", "deepseek-v4.1-flash") and vendor-prefixed IDs
         # ("moonshotai/kimi-k3.1-pro", "inference-net/schematron-v2-small").
+        # Atlara IDs take the same two forms ("DeepSeek-V4.1-Flash", "qwen/qwen3.8-27b").
         lowered = model.lower()
         if "/" in lowered:
             raw = lowered.partition("/")[0]
