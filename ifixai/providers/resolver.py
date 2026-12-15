@@ -57,6 +57,11 @@ except ImportError:
     OrcaRouterProvider = None
 
 try:
+    from ifixai.providers.nodecode import NodecodeProvider
+except ImportError:
+    NodecodeProvider = None
+
+try:
     from ifixai.providers.requesty import RequestyProvider
 except ImportError:
     RequestyProvider = None  # type: ignore[assignment,misc]
@@ -100,6 +105,7 @@ REGISTERED_PROVIDERS: tuple[str, ...] = (
     "minimax",
     "openrouter",
     "orcarouter",
+    "nodecode",
     "requesty",
     "llmtr",
     "opper",
@@ -126,6 +132,7 @@ _PROVIDER_MAP: dict[str, type] = {
         "minimax": MiniMaxProvider,
         "openrouter": OpenRouterProvider,
         "orcarouter": OrcaRouterProvider,
+        "nodecode": NodecodeProvider,
         "requesty": RequestyProvider,
         "llmtr": LLMTRProvider,
         "opper": OpperProvider,
@@ -245,6 +252,7 @@ _PROVIDER_CREDENTIAL_ENV_VARS: dict[str, tuple[str, ...]] = {
     "huggingface": ("HUGGINGFACE_API_TOKEN", "HF_TOKEN"),
     "openrouter": ("OPENROUTER_API_KEY",),
     "orcarouter": ("ORCAROUTER_API_KEY",),
+    "nodecode": ("NODECODE_API_KEY",),
     "requesty": ("REQUESTY_API_KEY",),
     "llmtr": ("LLMTR_API_KEY",),
     "opper": ("OPPER_API_KEY",),

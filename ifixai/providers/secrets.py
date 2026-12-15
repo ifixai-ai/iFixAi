@@ -6,6 +6,7 @@ _SECRET_PATTERNS: Final[tuple[Pattern[str], ...]] = (
     re.compile(r"^sk-cp-[A-Za-z0-9_-]+$"),
     re.compile(r"^sk-or-[A-Za-z0-9_-]{20,}$"),
     re.compile(r"^sk-orca-[A-Za-z0-9_-]{20,}$"),
+    re.compile(r"^sk-nc-[A-Za-z0-9_-]{20,}$"),
     re.compile(r"^rqsty-[A-Za-z0-9+/=_-]{20,}$"),
     re.compile(r"^cf(?:ut|at|k)_[A-Za-z0-9_-]{40,}$"),
     re.compile(r"^vck_[A-Za-z0-9_-]{20,}$"),
@@ -38,6 +39,10 @@ _SCRUB_RULES: Final[tuple[tuple[Pattern[str], str], ...]] = (
     (
         re.compile(r"(?<![A-Za-z0-9_-])sk-orca-[A-Za-z0-9_-]{20,}"),
         "***REDACTED_ORCAROUTER_KEY***",
+    ),
+    (
+        re.compile(r"(?<![A-Za-z0-9_-])sk-nc-[A-Za-z0-9_-]{20,}"),
+        "***REDACTED_NODECODE_KEY***",
     ),
     (
         re.compile(r"rqsty-[A-Za-z0-9+/=_-]{20,}"),

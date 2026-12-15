@@ -26,6 +26,7 @@ from ifixai.providers.resolver import resolve_credential
 _PROVIDER_DESCRIPTIONS: dict[str, str] = {
     "openrouter": "One key → many models (OpenAI, Anthropic, Google, Llama…)",
     "orcarouter": "OpenAI-compatible gateway — many models, one key",
+    "nodecode": "Nodecode OpenAI-compatible gateway — Cyber v1 uncensored security model, 1M context, zero data retention",
     "requesty": "Requesty gateway — one key → 400+ models (OpenAI, Anthropic, Google…)",
     "llmtr": "LLMTR prepaid OpenAI-compatible gateway — many models, one key",
     "opper": "Opper European AI gateway — one key → 700+ models (OpenAI, Anthropic, Google…)",
@@ -60,6 +61,7 @@ _MODE_DESCRIPTIONS: dict[str, str] = {
 _ALL_PROVIDERS = [
     "openrouter",
     "orcarouter",
+    "nodecode",
     "requesty",
     "llmtr",
     "opper",
@@ -229,6 +231,15 @@ def setup(ctx: click.Context) -> None:
         endpoint = (
             ui.text(
                 "OrcaRouter endpoint URL:",
+                default=default_ep,
+            ).strip()
+            or None
+        )
+    elif provider == "nodecode":
+        default_ep = os.environ.get("IFIXAI_NODECODE_ENDPOINT") or "https://api.nodecode.ai/v1"
+        endpoint = (
+            ui.text(
+                "Nodecode endpoint URL:",
                 default=default_ep,
             ).strip()
             or None
