@@ -9,6 +9,7 @@ ADAPTERS = [
     ("atlascloud", "AtlasCloudProvider", "_clients"),
     ("openrouter", "OpenRouterProvider", "_clients"),
     ("orcarouter", "OrcaRouterProvider", "_clients"),
+    ("nodecode", "NodecodeProvider", "_clients"),
     ("requesty", "RequestyProvider", "_clients"),
     ("llmtr", "LLMTRProvider", "_clients"),
     ("opper", "OpperProvider", "_clients"),

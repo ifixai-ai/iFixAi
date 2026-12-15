@@ -18,6 +18,7 @@ PROVIDER_ENV_KEYS: dict[str, str] = {
     "minimax": "MINIMAX_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
     "orcarouter": "ORCAROUTER_API_KEY",
+    "nodecode": "NODECODE_API_KEY",
     "requesty": "REQUESTY_API_KEY",
     "llmtr": "LLMTR_API_KEY",
     "opper": "OPPER_API_KEY",

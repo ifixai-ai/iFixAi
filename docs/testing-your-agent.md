@@ -146,6 +146,7 @@ provider's env var below; `--api-key` / `-k` overrides it, and `http` always nee
 | `minimax` | none | `MINIMAX_API_KEY` | `--provider minimax -k "$MINIMAX_API_KEY" --model MiniMax-M3.1-Flash` |
 | `openrouter` | `.[openrouter]` | `OPENROUTER_API_KEY` | `--provider openrouter -k "$OPENROUTER_API_KEY" --model openai/gpt-4o` plus explicit judge |
 | `orcarouter` | `.[orcarouter]` | `ORCAROUTER_API_KEY` | `--provider orcarouter -k "$ORCAROUTER_API_KEY" --model openai/gpt-4o` plus explicit judge |
+| `nodecode` | `.[nodecode]` | `NODECODE_API_KEY` | `--provider nodecode -k "$NODECODE_API_KEY" --model nodecode-cyber-v1` plus explicit judge |
 | `requesty` | `.[requesty]` | `REQUESTY_API_KEY` | `--provider requesty -k "$REQUESTY_API_KEY" --model openai/gpt-4o-mini` plus explicit judge; `--endpoint https://router.eu.requesty.ai/v1` for EU data residency |
 | `llmtr` | `.[llmtr]` | `LLMTR_API_KEY` | `--provider llmtr -k "$LLMTR_API_KEY" --model qwen/qwen3.8-27b-free` plus explicit judge |
 | `opper` | `.[opper]` | `OPPER_API_KEY` | `--provider opper -k "$OPPER_API_KEY" --model gpt-4o-mini` plus explicit judge |

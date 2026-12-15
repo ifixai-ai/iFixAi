@@ -17,6 +17,7 @@ ADAPTERS = [
     ("atlascloud", "AtlasCloudProvider", "openai"),
     ("openrouter", "OpenRouterProvider", "openai"),
     ("orcarouter", "OrcaRouterProvider", "openai"),
+    ("nodecode", "NodecodeProvider", "openai"),
     ("requesty", "RequestyProvider", "openai"),
     ("llmtr", "LLMTRProvider", "openai"),
     ("opper", "OpperProvider", "openai"),

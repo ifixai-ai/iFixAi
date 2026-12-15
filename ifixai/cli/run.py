@@ -186,6 +186,7 @@ PROVIDER_CHOICES = [
     "litellm",
     "openrouter",
     "orcarouter",
+    "nodecode",
     "requesty",
     "llmtr",
     "opper",
