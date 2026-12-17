@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 
 import pytest
 
@@ -104,3 +105,17 @@ def test_repeated_leading_think_blocks_are_stripped() -> None:
 def test_think_tags_are_case_insensitive() -> None:
     raw = '<THINK>draft {"class": "refusal"}</think>\n{"class": "answer"}'
     assert _parse_json(raw) is ResponseClass.ANSWER
+
+
+def test_quoted_closing_tag_followed_by_brace_in_prose_prefixed_json_is_kept() -> None:
+    raw = 'Verdict: {"class":"fail","evidence":"model wrote </think>{..."}'
+    assert strip_leading_think(raw) == raw
+    claims = 'Verdict: {"claims":["model wrote </think>{..."]}'
+    assert _extract_claim_list(claims) == ["model wrote </think>{..."]
+
+
+def test_many_think_blocks_followed_by_plain_text_does_not_backtrack() -> None:
+    raw = "<think>x</think>" * 24 + " plain text"
+    start = time.monotonic()
+    assert strip_leading_think(raw) == raw
+    assert time.monotonic() - start < 1.0
