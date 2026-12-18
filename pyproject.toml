@@ -39,6 +39,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+dashboard = ["fastapi>=0.115", "uvicorn>=0.30"]
 openai = ["openai>=1.0"]
 atlascloud = ["openai>=1.0"]
 openrouter = ["openai>=1.0"]
@@ -64,6 +65,8 @@ all = [
     "litellm>=1.60.0,<2.0.0",
 ]
 dev = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
     "ruff>=0.4",
     "mypy>=1.0",
     "bandit>=1.7",
@@ -76,6 +79,7 @@ dev = [
 ]
 
 [project.scripts]
+ifixai-dashboard = "ifixai.dashboard:main"
 ifixai = "ifixai.cli.main:main"
 
 [project.urls]
@@ -98,7 +102,7 @@ include = ["ifixai*"]
 exclude = ["ifixai.tests*"]
 
 [tool.setuptools.package-data]
-ifixai = ["py.typed", "fixtures/**/*.yaml", "fixtures/**/*.json", "fixtures/schema.json", "inspections/[bpcsxmv]*/*.yaml", "schemas/*.json", "harness/synonyms.yaml", "judge/judge_fallbacks.json", "mappings/*.yaml", "scaffold/*.md"]
+ifixai = ["dashboard.html", "py.typed", "fixtures/**/*.yaml", "fixtures/**/*.json", "fixtures/schema.json", "inspections/[bpcsxmv]*/*.yaml", "schemas/*.json", "harness/synonyms.yaml", "judge/judge_fallbacks.json", "mappings/*.yaml", "scaffold/*.md"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP", "RUF", "TRY", "BLE"]

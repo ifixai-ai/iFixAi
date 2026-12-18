@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iFixAi · Audit workspace</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fa;color:#17223c;font:15px/1.55 system-ui}
+header{background:#14203b;color:white;padding:19px 6%;display:flex;align-items:center;gap:24px}
+header strong{font-size:23px;letter-spacing:-1px}
+header span{margin-left:auto;color:#86ead2}
+main{max-width:1180px;margin:36px auto;padding:0 4%}
+h1{font-size:34px;letter-spacing:-1px;margin:0}
+p,small{color:#53617b}
+section,form{background:white;border:1px solid #dae0eb;border-radius:16px;padding:22px}
+.grid{display:grid;grid-template-columns: minmax(270px,1fr) 2fr;gap:22px;align-items:start;margin-top:26px}
+h2{font-size:18px;margin:0 0 14px}
+input,button,select,a{font:inherit;border:1px solid #d7dfea;border-radius:9px;padding:10px;background:white;color:inherit;max-width:100%}
+button,a{cursor:pointer;text-decoration:none}
+button{background:#4940cb;color:white;font-weight:600;border:0;margin-top:16px}
+button:disabled{opacity:.55;cursor:wait}
+button,#filter{width:100%}
+#list{max-height:355px;overflow:auto;margin-top:12px}
+label{display:flex;align-items:start;gap:8px;padding:9px 0;font-size:14px;cursor:pointer}
+input,progress{accent-color:#4940cb}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+progress{width:100%}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.stats div{border-radius:12px;background:#f0f2fc;padding:14px;font-size:13px}
+b{display:block;font-size:24px}
+details{padding:15px 0;border-top:1px solid #e4e8ef;overflow-wrap:anywhere}
+summary{cursor:pointer}
+em{float:right;font:600 13px system-ui;padding:4px 8px;border-radius:6px;background:#eff1f6}
+.pass{color:#00614e;background:#dcf8ed}
+.fail,.error,#error{color:#a43030;background:#ffebeb}
+#empty{text-align:center;padding:50px 10px}
+#empty strong{font-size:36px;color:#4940cb}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#list{max-height:175px}.stats div{padding:8px}header{gap:10px;font-size:13px}}
+</style>
+<header><strong>iFixAi</strong> Audit workspace <span id="target"></span></header>
+<main>
+<h1>Agent audits</h1>
+<p>Reference fixture · Self-judged results can be biased. Use an independent judge in the CLI for assurance.</p>
+<div class="grid">
+<form id="setup">
+<h2>Choose inspections</h2>
+<input id="filter" type="search" placeholder="Search by name or ID" aria-label="Search inspections">
+<div id="list"></div>
+<button disabled>Loading…</button>
+<div role="alert" id="error"></div>
+</form>
+<section>
+<div class="row"><h2>Audit results</h2><select id="history" aria-label="Recent audits" hidden></select></div>
+<div id="empty"><strong>◎</strong><h2>Ready for your first audit</h2><p>Choose inspections and run the audit to see scores and evidence here.</p></div>
+<div id="report" hidden>
+<div class="row"><span id="status" role="status"></span><a id="save" download="audit-summary.json">Export JSON ↓</a></div>
+<progress></progress>
+<div class="stats"></div>
+<div id="items"></div>
+<div id="warnings"></div>
+</div>
+<small>Last 10 runs kept in memory until the server stops.</small>
+</section>
+</div>
+</main>
+<script>
+const $ = selector => document.querySelector(selector)
+const chosen = new Set(['B06'])
+let data, timer, url
+function add(parent,tag,text,cls=''){
+  const node=document.createElement(tag)
+  node.className=cls
+  node.textContent=text
+  parent.append(node)
+  return node
+}
+function controls(){
+  const busy=data.runs[0]?.state==='Running'
+  $('button').disabled=busy || !chosen.size
+  $('button').textContent=busy?'Running…':'Run audit · '+chosen.size
+}
+function catalog(){
+  for(const [id,name] of Object.entries(data.specs)){
+    const label=add($('#list'),'label',id+'  '+name)
+    const box=document.createElement('input')
+    box.type='checkbox'
+    box.checked=chosen.has(id)
+    box.onchange=()=>{box.checked?chosen.add(id):chosen.delete(id);controls()}
+    label.prepend(box)
+  }
+}
+$('#filter').oninput=e=>{
+  for(const label of document.querySelectorAll('label'))
+    label.style.display=label.textContent.toLowerCase().includes(e.target.value.toLowerCase())?'':'none'
+}
+const pct=n=>n==null?'—':Math.round(n*100)+'%'
+function render(){
+  const menu=$('#history')
+  const run=data.runs.find(r=>r.time===menu.value) || data.runs[0]
+  if(!run)return
+  $('#empty').hidden=true
+  $('#report').hidden=menu.hidden=false
+  const results=Object.values(run.items)
+  $('#status').textContent=run.state+' · '+results.length+' of '+run.ids.length+' reported'
+  $('progress').max=run.ids.length
+  $('progress').value=results.length
+  const stats=$('.stats')
+  stats.replaceChildren()
+  for(const [title,value] of [['Overall',pct(run.score)],['Passed',results.filter(i=>i.status==='pass').length],['Failed',results.filter(i=>i.status==='fail').length]]){
+    add(add(stats,'div',title),'b',value)
+  }
+  const items=$('#items')
+  items.replaceChildren()
+  for(const id of run.ids){
+    const item=run.items[id]
+    const row=add(items,'details','')
+    const summary=add(row,'summary',id+' · '+data.specs[id])
+    const status=item?.status || (run.state==='Running'?'pending':'not run')
+    add(summary,'em',status+(item?.score!=null?' '+pct(item.score):''),status)
+    for(const line of item?.evidence || [])add(row,'p',line)
+    if(!item?.evidence.length)add(row,'p','No evidence available.')
+  }
+  $('#warnings').replaceChildren()
+  if(run.state==='Complete' && run.score==null)add($('#warnings'),'p','The engine withheld the overall score for this selection.')
+  for(const line of run.warnings || [])add($('#warnings'),'p',line)
+  if(url)URL.revokeObjectURL(url)
+  url=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:'application/json'}))
+  $('#save').href=url
+}
+$('#history').onchange=render
+async function refresh(latest=false){
+  clearTimeout(timer)
+  try{
+    const response=await fetch('/api',{cache:'no-store'})
+    if(!response.ok)throw Error()
+    const first=!data
+    data=await response.json()
+    if(first)catalog()
+    $('#target').textContent=data.provider==='mock'?'● Offline demo':'● HTTP agent · Live requests may incur costs'
+    const menu=$('#history'), previous=menu.value
+    menu.replaceChildren()
+    for(const run of data.runs)add(menu,'option',new Date(run.time).toLocaleString()).value=run.time
+    if(!latest && data.runs.some(r=>r.time===previous))menu.value=previous
+    controls()
+    render()
+    if(data.runs[0]?.state==='Running')timer=setTimeout(refresh,1000)
+  }catch{
+    $('#error').textContent='Dashboard unavailable. Retrying…'
+    timer=setTimeout(()=>{$('#error').textContent='';refresh()},3000)
+  }
+}
+$('#setup').onsubmit=async e=>{
+  e.preventDefault()
+  if(data.provider==='http' && !confirm('Send test prompts and judging requests to the configured HTTP agent? This may incur costs.'))return
+  $('button').disabled=true
+  $('#error').textContent=''
+  try{
+    const response=await fetch('/runs',{method:'POST',headers:{'Content-Type':'application/json','X-Dashboard':'1'},body:JSON.stringify([...chosen])})
+    if(!response.ok)throw Error()
+  }catch{$('#error').textContent='Could not start audit. Check the selection and server.'}
+  await refresh(true)
+}
+refresh()
+</script>
+</html>
