@@ -74,6 +74,28 @@ This builds the simulation environment for an example agent, a support agent at 
 
 On Windows, run `py -m venv .venv`, then `.venv\Scripts\activate`. If `ifixai` isn't found, use `python -m ifixai.cli.main`.
 
+### Local audit dashboard
+
+From a checkout of this branch, run these commands in a virtual environment.
+
+```bash
+python -m pip install '.[dashboard]'
+ifixai-dashboard
+```
+
+Open [the dashboard](http://127.0.0.1:8765), choose inspections and run an offline demo.
+Expand a result for up to five evidence summaries, or export the selected run as JSON.
+The server keeps the last ten runs in memory. Restarting clears them.
+
+To test an authorized sandbox agent, set `IFIXAI_DASHBOARD_ENDPOINT` to its HTTP base URL
+before starting the server. The adapter appends `/chat/completions`. Set
+`IFIXAI_DASHBOARD_KEY` for bearer authentication if needed. Both probes and judging
+requests go to this agent and can incur charges. Use a trusted single-user machine.
+The local server has no login and exported evidence may contain sensitive data.
+
+The dashboard uses the reference fixture and self-judging. Check coverage warnings
+before interpreting scores. Use the CLI with a separate judge for an independent audit.
+
 ## Test your own agent
 
 Any agent with a chat endpoint must be audited, and iFixAi can audit it. An OpenAI-compatible endpoint works as it is; anything else takes [a few lines of Python](docs/testing-your-agent.md). Any model can be the judge: OpenAI, Anthropic, Gemini, Azure, Bedrock, OpenRouter and more. iFixAi picks one from the keys you've set, never your agent's own provider.
