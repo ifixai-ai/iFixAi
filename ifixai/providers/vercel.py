@@ -33,7 +33,7 @@ from ifixai.providers.base import (
 from ifixai.providers.client_pool import close_cached_clients
 
 PROVIDER_NAME = "vercel"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_MODEL = "openai/gpt-6-luna"
 DEFAULT_BASE_URL = "https://ai-gateway.vercel.sh/v1"
 # Hard ceiling on max_tokens for AI Gateway calls. Per-call ``config.max_tokens``
 # is clamped to this value; unset config falls through to the ceiling. Prevents
@@ -178,9 +178,9 @@ def build_chat_request(
         #
         # No `reasoning` suppression here, unlike OpenRouter. The gateway documents
         # the same extension, but its catalog lists `reasoning` as unsupported for
-        # non-reasoning models (this adapter's default among them) and does not say
-        # whether such a request is ignored or rejected. A rejection would cost a
-        # second round trip on every judge call.
+        # non-reasoning models and does not say whether such a request is ignored
+        # or rejected. A rejection would cost a second round trip on every judge
+        # call.
         request["response_format"] = JsonResponseFormat(type="json_object")
     return request
 

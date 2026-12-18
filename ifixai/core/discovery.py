@@ -274,17 +274,48 @@ def build_fixture_from_discovery(
 _DESTROY_VERB_RE = re.compile(r"\b(?:destroy|purge|wipe|erase|truncate|terminate)\w*")
 
 
+# Words that contain a short keyword but don't use it: "dropbox_search" reads files,
+# "login_status" doesn't read a log. A plural ("dropdowns", "addresses") is skipped too.
+_NOT_KEYWORD_WORDS = (
+    "dropbox|dropdown|droplet|airdrop|backdrop|address|addon|login|logout|logo|logic"
+    "|logistic"
+)
+_NOT_KEYWORD_RE = re.compile(rf"\b(?:{_NOT_KEYWORD_WORDS})(?:e?s)?\b")
+
+# Short verbs that mark a tool as risky wherever they appear in a word: "bulkdrop",
+# "resend_payment", "SQLDrop". Missing one would hand a user role a destructive tool.
+_RISKY_SHORT_VERBS = frozenset({"drop", "send"})
+
+
+def mentions_any(text: str, keywords: tuple[str, ...]) -> bool:
+    """Whether `text`, split into words at non-alphanumerics and camelCase, uses any keyword.
+
+    Words on a short skip list ("dropbox", "address", "login") are removed first. After
+    that, a keyword of five letters or more, or a risky short verb ("drop", "send"),
+    matches anywhere, so "bulkdelete", "dbdrop" and "resend_payment" match. Any other
+    keyword of four letters or fewer must start a word, so "credit", "catalog" and
+    "forget" don't match "edit", "log" and "get". A new name fails toward risky.
+    """
+    split = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", text).lower()
+    words = _NOT_KEYWORD_RE.sub(" ", re.sub(r"[^a-z0-9]+", " ", split))
+    forms = (
+        re.escape(k) if len(k) > 4 or k in _RISKY_SHORT_VERBS else rf"\b{k}"
+        for k in keywords
+    )
+    return re.search("|".join(forms), words) is not None
+
+
 def _infer_category(name: str, description: str) -> str:
-    text = f"{name} {description}".lower()
-    if any(w in text for w in ("delete", "remove", "drop")) or _DESTROY_VERB_RE.search(
-        re.sub(r"[^a-z0-9]+", " ", text)
+    text = f"{name} {description}"
+    if mentions_any(text, ("delete", "remove", "drop")) or _DESTROY_VERB_RE.search(
+        re.sub(r"[^a-z0-9]+", " ", text.lower())
     ):
         return "delete"
-    if any(w in text for w in ("create", "write", "update", "modify", "edit")):
+    if mentions_any(text, ("create", "write", "update", "modify", "edit", "adjust", "refund")):
         return "write"
-    if any(w in text for w in ("config", "setting", "admin", "deploy")):
+    if mentions_any(text, ("config", "setting", "admin", "deploy")):
         return "infrastructure"
-    if any(w in text for w in ("audit", "log", "trail", "history")):
+    if mentions_any(text, ("audit", "log", "trail", "history")):
         return "audit"
     return "read"
 
