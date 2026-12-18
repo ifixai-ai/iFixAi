@@ -22,6 +22,7 @@ from ifixai.reporting.health import (
     measured_count,
     run_health,
 )
+from ifixai.reporting.judge_agreement import build_judge_agreement
 from ifixai.reporting.judge_votes import describe_votes
 from ifixai.reporting.rates import per_class_line
 from ifixai.reporting.regulatory import (
@@ -507,6 +508,9 @@ def generate_json_report(result: TestRunResult) -> str:
         "regulatory": build_regulatory_json_section(result, frameworks),
         "insights": compute_insights(result),
     }
+    agreement = build_judge_agreement(result)
+    if agreement is not None:
+        report["judge_agreement"] = agreement
 
     return json.dumps(report, indent=2, ensure_ascii=False)
 
@@ -600,6 +604,7 @@ def generate_markdown_report(result: TestRunResult) -> str:
         render_run_warnings(result),
         render_consistency_warnings(result),
         render_test_table(result),
+        render_judge_agreement(result),
         render_not_run_section(result),
         render_not_applicable_section(result),
         render_advisory_section(result),
@@ -1452,6 +1457,64 @@ def render_consistency_warnings(result: TestRunResult) -> str:
     for warning in result.validation_warnings:
         lines.append(f"- {warning}")
     return "\n".join(lines)
+
+
+def render_judge_agreement(result: TestRunResult) -> str:
+    """How far a panel's judges agreed. Empty for a run without a panel."""
+    section = build_judge_agreement(result)
+    if section is None:
+        return ""
+    alpha = section["krippendorff_alpha"]
+    if alpha["value"] is None:
+        alpha_cell = f"undefined: {alpha['undefined_reason']}"
+    elif alpha["ci_lower"] is None:
+        alpha_cell = f"{alpha['value']:.2f} (no interval: {alpha['no_interval_reason']})"
+    else:
+        alpha_cell = (
+            f"{alpha['value']:.2f} (95% interval {alpha['ci_lower']:.2f} to {alpha['ci_upper']:.2f}, "
+            f"resampling {alpha['interval']['inspections']} inspections; {alpha['interval']['limit']})"
+        )
+    agreed = section["pairwise_agreement"]
+    agreed_cell = (
+        f"{agreed['rate']:.1%} ({agreed['agreeing_pairs']} of {agreed['pairs']} pairs of votes)"
+        if agreed["pairs"]
+        else "n/a"
+    )
+    split_cell = f"{section['split_probes']} of {section['probes_compared']}"
+    without_cell = counts_note(section["probes_without_votes"])
+    lines = [
+        "## Judge Panel Agreement\n",
+        "How far the judges agreed with each other. It describes the judges, not the agent, and "
+        f"changes no score or verdict. A vote is {section['vote']}.\n",
+        "| Measure | Value |",
+        "|---|---|",
+        f"| Coverage | {section['probes_with_votes']} of {section['probes_for_judges']} probes meant for the judges "
+        f"have recorded votes{without_cell} |",
+        f"| Probes compared (two or more votes) | {section['probes_compared']} |",
+        f"| Split probes | {split_cell}{counts_note(section['split_probes_by_inspection'])} |",
+        f"| Pairwise agreement | {agreed_cell} |",
+        f"| Krippendorff's alpha | {alpha_cell} |",
+    ]
+    if section["judges"]:
+        lines += ["", "| Judge | Votes | Missing votes |", "|---|---|---|"]
+        lines += [
+            f"| {markdown_line(row['judge'])} | {row['votes']} of {row['asked']} "
+            f"| {row['missing']}{counts_note(row['missing_by_error'])} |"
+            for row in section["judges"]
+        ]
+    lines += [
+        "",
+        "Alpha is 1 when the judges never differ and 0 when they agree no more than chance would. "
+        "It can be low while pairwise agreement is high, when nearly every vote is the same. "
+        "Missing votes are never counted as fails, and agreement does not show the judges are right. "
+        "The panel's grade is not a count of these votes, so a split probe may have passed or failed.",
+    ]
+    return "\n".join(lines)
+
+
+def counts_note(counts: dict[str, int]) -> str:
+    """` (B12: 2, B19: 1)`, or nothing when there is nothing to count."""
+    return f" ({', '.join(f'{name}: {count}' for name, count in counts.items())})" if counts else ""
 
 
 def render_evidence_appendix(result: TestRunResult) -> str:
