@@ -435,6 +435,12 @@ def grading_vendor(provider: str, model: str | None) -> str:
         else:
             family = lowered.partition("-")[0].rstrip("0123456789.")
             raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
+    elif p == "atmorouter" and model:
+        # AtmoRouter IDs are "<route>/<model>" ("zai/glm-5.4", "ds/deepseek-v4-pro",
+        # "grok/grok-4.7"). The prefix is an AtmoRouter route name, not always the
+        # developer, so the vendor comes from the family that starts the last segment.
+        family = model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
+        raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
     elif p in _AGGREGATOR_PROVIDERS and model and "/" in model:
         raw, _, rest = model.lower().partition("/")
         while raw in CATALOG_NAMESPACE_PREFIXES and "/" in rest:

@@ -190,6 +190,7 @@ PROVIDER_CHOICES = [
     "llmtr",
     "opper",
     "inferencenet",
+    "atmorouter",
     "cloudflare",
     "vercel",
 ]
