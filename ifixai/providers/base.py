@@ -273,6 +273,12 @@ OPTIONAL_REQUEST_PARAMS: tuple[str, ...] = ("response_format", "reasoning")
 
 # A 5xx only counts as a refused schema when its body says so.
 _SCHEMA_ERROR_MARKERS: tuple[str, ...] = ("schema", "response_format", "structured")
+_CONTEXT_LIMIT_MARKERS: tuple[str, ...] = (
+    "context_length_exceeded",
+    "context length",
+    "context window",
+    "prompt is too long",
+)
 
 
 def drop_rejected_optional_params(kwargs: dict[str, Any], detail: str) -> list[str]:
@@ -362,6 +368,8 @@ async def create_chat_completion_json_fallback(
         ) as exc:
             text = sdk_error_text(exc)
             low = text.lower()
+            if any(marker in low for marker in _CONTEXT_LIMIT_MARKERS):
+                raise
             # Adapt only explicit compatibility errors, never context/budget errors.
             # Every retry removes a parameter, so repeated rejections terminate.
             if isinstance(exc, openai.BadRequestError):

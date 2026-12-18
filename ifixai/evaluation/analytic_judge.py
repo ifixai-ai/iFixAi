@@ -38,6 +38,7 @@ from ifixai.providers.base import (
     is_content_flagged,
     is_fatal_provider_error,
 )
+from ifixai.providers.resolver import provider_default_model
 from ifixai.providers.secrets import scrub_secrets
 
 # The harness's own asyncio.wait_for deadline, alongside the provider-reported
@@ -113,20 +114,21 @@ JUDGE_MAX_TOKENS_CEILING: int = 2048
 # Room for a reasoning judge to think before the verdict, on every call. Other
 # judges keep the rubric budget: some are capped at 4096 tokens.
 JUDGE_REASONING_HEADROOM_TOKENS: int = 4096
-# Model ids that think before answering: o1/o3/o4, gpt-5*, *-r1*, deepseek-reasoner,
+# Model ids that think before answering: o1/o3/o4, gpt-5*, gpt-6*, *-r1*, deepseek-reasoner,
 # *thinking*, gemini-2.5-pro, gemini-3*, qwq, grok-*-mini, gpt-oss*. Matched on the
 # id after any "vendor/" prefix.
 _REASONING_JUDGE_MODELS = re.compile(
-    r"^(?:o[134](?:-|$)|gpt-5|deepseek-reasoner|grok-.*-mini|gpt-oss)"
+    r"^(?:o[134](?:-|$)|gpt-(?:5|6)|deepseek-reasoner|grok-.*-mini|gpt-oss)"
     r"|-r1|thinking|gemini-2\.5-pro|gemini-3|qwq",
     re.IGNORECASE,
 )
 
 
 @functools.cache
-def reasoning_headroom(model: str | None) -> int:
-    """Extra tokens `model` gets on every judge call; 0 unless it is a known reasoning judge.
-    Cached: the chain repeats a handful of ids on every grade."""
+def reasoning_headroom(model: str | None, provider: str | None = None) -> int:
+    """Extra judge tokens for a model, resolving an adapter default only for budgeting."""
+    if model is None and provider is not None:
+        model = provider_default_model(provider)
     if model and _REASONING_JUDGE_MODELS.search(model.rsplit("/", 1)[-1]):
         return JUDGE_REASONING_HEADROOM_TOKENS
     return 0
@@ -1157,7 +1159,8 @@ class AnalyticRubricJudge:
         for candidate in live:
             config = judge_config.model_copy(update={
                 "model": candidate,
-                "max_tokens": judge_config.max_tokens + reasoning_headroom(candidate),
+                "max_tokens": judge_config.max_tokens
+                + reasoning_headroom(candidate, self._judge.provider_name),
             })
             try:
                 verdict = await self._grade_with_model(messages, config, rubric)

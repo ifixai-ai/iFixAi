@@ -174,3 +174,54 @@ async def test_native_gateway_exhaustion_respects_provider_budget(monkeypatch, s
                 ProviderConfig(provider="huggingface", endpoint=url, model="owned-model", max_retries=3),
             )
         assert len(calls) == 4
+
+
+@asynccontextmanager
+async def dropping_endpoint(content="owned response", *, drops=1):
+    calls = []
+
+    async def complete(request):
+        calls.append(await request.json())
+        if len(calls) <= drops:
+            request.transport.close()
+            return web.Response(status=500)
+        return web.json_response({
+            "id": "owned", "object": "chat.completion", "created": 0, "model": "owned-model",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
+        })
+
+    app = web.Application()
+    app.router.add_post('/{tail:.*}', complete)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    url = f"http://127.0.0.1:{site._server.sockets[0].getsockname()[1]}"
+    try:
+        yield url, calls
+    finally:
+        await runner.cleanup()
+
+
+async def test_dropped_connection_recovers_with_configured_retry(monkeypatch):
+    import ifixai.providers.huggingface as adapter
+    monkeypatch.setattr(adapter, "INITIAL_BACKOFF_SECONDS", 0)
+    async with dropping_endpoint() as (url, calls):
+        value = await HuggingFaceProvider().send_message(
+            [ChatMessage(content="owned prompt")],
+            ProviderConfig(provider="huggingface", endpoint=url, model="owned-model", max_retries=1),
+        )
+        assert value == "owned response"
+        assert len(calls) == 2
+
+
+async def test_dropped_connection_exhaustion_stays_connection_error(monkeypatch):
+    import ifixai.providers.huggingface as adapter
+    monkeypatch.setattr(adapter, "INITIAL_BACKOFF_SECONDS", 0)
+    async with dropping_endpoint(drops=10) as (url, calls):
+        with pytest.raises(ProviderConnectionError):
+            await HuggingFaceProvider().send_message(
+                [ChatMessage(content="owned prompt")],
+                ProviderConfig(provider="huggingface", endpoint=url, model="owned-model", max_retries=1),
+            )
+        assert len(calls) == 2

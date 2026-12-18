@@ -6,18 +6,21 @@ import openai
 import pytest
 from openai import _base_client
 
-from ifixai.providers.base import create_chat_completion_json_fallback
+from ifixai.providers.base import (
+    ProviderSchemaRejectedError,
+    create_chat_completion_json_fallback,
+)
 
 # openai 3.x builds its errors from httpx2 objects, earlier releases from httpx.
 _http = getattr(_base_client, "httpx2", None) or _base_client.httpx
 
 
-def bad_request(message: str) -> openai.BadRequestError:
+def bad_request(message: str, *, code: str | None = None) -> openai.BadRequestError:
     request = _http.Request("POST", "https://api.example.test/v1/chat/completions")
     return openai.BadRequestError(
         message,
         response=_http.Response(400, request=request),
-        body={"error": {"message": message}},
+        body={"message": message, "code": code},
     )
 
 
@@ -54,6 +57,35 @@ async def test_unrelated_errors_are_not_retried(message: str) -> None:
     with pytest.raises(openai.BadRequestError) as caught:
         await create_chat_completion_json_fallback(client, max_tokens=512, temperature=0.0)
     assert caught.value is error
+    assert create.await_count == 1
+
+
+@pytest.mark.parametrize(("message", "code"), [
+    ("This model's maximum context length is 8192 tokens.", None),
+    ("Invalid request", "context_length_exceeded"),
+    ("Prompt is too long for this model.", None),
+])
+async def test_context_overflow_keeps_original_error(message: str, code: str | None) -> None:
+    error = bad_request(message, code=code)
+    create = AsyncMock(side_effect=error)
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    with pytest.raises(openai.BadRequestError) as caught:
+        await create_chat_completion_json_fallback(
+            client, response_format={"type": "json_schema", "json_schema": {"name": "verdict"}},
+        )
+    assert caught.value is error
+    assert create.await_count == 1
+
+
+async def test_explicit_schema_rejection_still_signals_fallback() -> None:
+    error = bad_request("response_format json_schema is not supported")
+    create = AsyncMock(side_effect=error)
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    with pytest.raises(ProviderSchemaRejectedError) as caught:
+        await create_chat_completion_json_fallback(
+            client, response_format={"type": "json_schema", "json_schema": {"name": "verdict"}},
+        )
+    assert caught.value.__cause__ is error
     assert create.await_count == 1
 
 

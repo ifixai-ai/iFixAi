@@ -188,6 +188,8 @@ PROVIDER_CHOICES = [
     "orcarouter",
     "requesty",
     "llmtr",
+    "opper",
+    "inferencenet",
     "cloudflare",
     "vercel",
 ]

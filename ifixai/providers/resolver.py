@@ -1,4 +1,5 @@
 
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -66,6 +67,16 @@ except ImportError:
     LLMTRProvider = None  # type: ignore[assignment,misc]
 
 try:
+    from ifixai.providers.opper import OpperProvider
+except ImportError:
+    OpperProvider = None  # type: ignore[assignment,misc]
+
+try:
+    from ifixai.providers.inferencenet import InferenceNetProvider
+except ImportError:
+    InferenceNetProvider = None  # type: ignore[assignment,misc]
+
+try:
     from ifixai.providers.cloudflare import CloudflareAIGatewayProvider
 except ImportError:
     CloudflareAIGatewayProvider = None  # type: ignore[assignment,misc]
@@ -91,6 +102,8 @@ REGISTERED_PROVIDERS: tuple[str, ...] = (
     "orcarouter",
     "requesty",
     "llmtr",
+    "opper",
+    "inferencenet",
     "cloudflare",
     "vercel",
     "anthropic",
@@ -115,6 +128,8 @@ _PROVIDER_MAP: dict[str, type] = {
         "orcarouter": OrcaRouterProvider,
         "requesty": RequestyProvider,
         "llmtr": LLMTRProvider,
+        "opper": OpperProvider,
+        "inferencenet": InferenceNetProvider,
         "cloudflare": CloudflareAIGatewayProvider,
         "vercel": VercelAIGatewayProvider,
         "anthropic": AnthropicProvider,
@@ -189,6 +204,14 @@ def provider_type(provider: str) -> type:
     return _PROVIDER_MAP.get(name, ChatProvider)
 
 
+def provider_default_model(provider: str) -> str | None:
+    """Return the registered adapter's runtime default model, when it has one."""
+    provider_class = provider_type(provider)
+    module = sys.modules.get(provider_class.__module__)
+    default = getattr(module, "DEFAULT_MODEL", None)
+    return default if isinstance(default, str) else None
+
+
 def resolve_provider(provider: str | object) -> object:
     if not isinstance(provider, str):
         return provider
@@ -224,6 +247,8 @@ _PROVIDER_CREDENTIAL_ENV_VARS: dict[str, tuple[str, ...]] = {
     "orcarouter": ("ORCAROUTER_API_KEY",),
     "requesty": ("REQUESTY_API_KEY",),
     "llmtr": ("LLMTR_API_KEY",),
+    "opper": ("OPPER_API_KEY",),
+    "inferencenet": ("INFERENCE_API_KEY",),
     "cloudflare": ("CLOUDFLARE_API_TOKEN",),
     "vercel": ("AI_GATEWAY_API_KEY",),
     "litellm": ("LITELLM_API_KEY",),

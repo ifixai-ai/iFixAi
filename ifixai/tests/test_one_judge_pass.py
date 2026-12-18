@@ -458,6 +458,24 @@ async def test_a_provider_that_refuses_the_schema_still_gets_graded(
     assert sent_formats(judge) == sent
 
 
+async def test_context_overflow_does_not_downgrade_the_schema(
+    judge: JudgeServer,
+    pipelines: Callable[..., EvaluationPipeline],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(analytic_judge, "_BACKOFF_BASE", 0.0)
+    judge.replies = [fails({"error": {
+        "message": "This model's maximum context length is 8192 tokens.",
+        "code": "context_length_exceeded",
+    }}, 400)]
+
+    result = await grade(pipelines())
+
+    assert result.extraction_error is JudgeErrorKind.JUDGE_UNREACHABLE
+    assert judge.requests
+    assert set(sent_formats(judge)) == {"json_schema"}
+
+
 @pytest.mark.parametrize(
     ("replies", "formats"),
     [
