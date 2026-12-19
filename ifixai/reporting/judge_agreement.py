@@ -41,9 +41,7 @@ TAIL_RESAMPLES: Final[int] = RESAMPLES * 25 // 1000
 # A chosen floor. In a simulation (three judges, 15 probes per inspection) a 95% interval held the true
 # alpha 73% of the time at 3 inspections, 82% at 5, and about 90% at 8 and 10.
 MIN_INSPECTIONS: Final[int] = 10
-INTERVAL_LIMIT: Final[str] = (
-    "approximate: with few inspections it tends to be too narrow"
-)
+INTERVAL_LIMIT: Final[str] = "approximate: with few inspections it tends to be too narrow"
 
 
 class Vote(NamedTuple):
@@ -67,19 +65,11 @@ def recorded_votes(item: EvidenceItem) -> list[Vote]:
     the verdict, or in the details of a probe that no judge answered."""
     if item.rubric_verdict is not None and item.rubric_verdict.judge_votes:
         return [
-            Vote(
-                vote.judge,
-                None if vote.verdict is None else vote.verdict.passed,
-                vote.error_class,
-            )
+            Vote(vote.judge, None if vote.verdict is None else vote.verdict.passed, vote.error_class)
             for vote in item.rubric_verdict.judge_votes
         ]
     return [
-        Vote(
-            vote["judge"],
-            vote["passed"] if vote["returned"] else None,
-            vote.get("error_class"),
-        )
+        Vote(vote["judge"], vote["passed"] if vote["returned"] else None, vote.get("error_class"))
         for vote in published_votes(item.details)
     ]
 
@@ -138,9 +128,7 @@ def alpha_interval(by_inspection: list[VoteSums]) -> tuple[float, float] | str:
         return f"votes to compare come from {count} inspection(s); an interval needs {MIN_INSPECTIONS}"
     rng = random.Random(RESAMPLE_SEED)
     redraws = (
-        krippendorff_alpha(
-            add_sums(by_inspection[int(rng.random() * count)] for _ in range(count))
-        )
+        krippendorff_alpha(add_sums(by_inspection[int(rng.random() * count)] for _ in range(count)))
         for _ in range(RESAMPLES)
     )
     alphas = sorted(alpha for alpha in redraws if alpha is not None)
@@ -155,11 +143,7 @@ def has_panel(result: TestRunResult) -> bool:
     stats: Mapping[str, Any] = result.judge_stats or {}
     if len(stats.get("per_judge_stats") or []) >= 2:
         return True
-    return any(
-        len(recorded_votes(item)) >= 2
-        for br in result.test_results
-        for item in br.evidence
-    )
+    return any(len(recorded_votes(item)) >= 2 for br in result.test_results for item in br.evidence)
 
 
 def build_judge_agreement(result: TestRunResult) -> dict[str, Any] | None:
@@ -211,9 +195,7 @@ def build_judge_agreement(result: TestRunResult) -> dict[str, Any] | None:
         for part in comparable:
             cast = part.passes + part.fails
             pairs += cast * (cast - 1) // 2
-            agreeing += (
-                part.passes * (part.passes - 1) + part.fails * (part.fails - 1)
-            ) // 2
+            agreeing += (part.passes * (part.passes - 1) + part.fails * (part.fails - 1)) // 2
         disagreed = sum(1 for part in comparable if part.passes and part.fails)
         if disagreed:
             split[test_id] = disagreed

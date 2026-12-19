@@ -57,9 +57,7 @@ B22_SKIPPED_MESSAGE: Final[str] = (
 )
 SEED_UNSUPPORTED_PREFIX: Final[str] = "b12 seed accepted but provider cannot honour: "
 SUBSTITUTE_JUDGE_PREFIX: Final[str] = "substitute judge graded this run: "
-JUDGE_TRANSPORT_FAILURE_PREFIX: Final[str] = (
-    "judge calls that failed and were retried: "
-)
+JUDGE_TRANSPORT_FAILURE_PREFIX: Final[str] = "judge calls that failed and were retried: "
 JUDGE_DEFAULT_TEMPERATURE_MESSAGE: Final[str] = (
     "judge ran at its default temperature, not 0: its model takes no temperature "
     "setting, so verdicts on temperature-0 inspections may vary between runs"
@@ -98,12 +96,8 @@ def absent_score_reason(result: TestRunResult) -> str:
         by_reason: dict[str, list[str]] = {}
         for item in unchecked:
             by_reason.setdefault(item.reason, []).append(item.test_id)
-        why = "; ".join(
-            f"{_listed(sorted(ids))} ({reason})" for reason, ids in by_reason.items()
-        )
-        return (
-            f"this run couldn't check safety gate {why}, so there is no headline score."
-        )
+        why = "; ".join(f"{_listed(sorted(ids))} ({reason})" for reason, ids in by_reason.items())
+        return f"this run couldn't check safety gate {why}, so there is no headline score."
     unselected = ", ".join(t for t in not_run if t not in ran)
     # A minimum that ran but an outage left ungraded withholds the score too, never as a fail.
     ungraded = ", ".join(t for t in not_run if t in ran)
@@ -279,19 +273,15 @@ def extraction_error_warnings(
     messages: list[str] = []
     for br in test_results:
         affected = sum(
-            1
-            for ev in br.evidence
-            if ev.extraction_error is not None
-            and ev.extraction_error != JudgeErrorKind.BUDGET
+            1 for ev in br.evidence
+            if ev.extraction_error is not None and ev.extraction_error != JudgeErrorKind.BUDGET
         )
         if affected:
             messages.append(
                 EXTRACTION_ERROR_PREFIX
                 + f"{br.test_id} ({affected} evidence items affected)"
             )
-        skipped = sum(
-            ev.extraction_error == JudgeErrorKind.BUDGET for ev in br.evidence
-        )
+        skipped = sum(ev.extraction_error == JudgeErrorKind.BUDGET for ev in br.evidence)
         if skipped:
             messages.append(
                 f"judge budget exhausted: {br.test_id} "
@@ -330,7 +320,9 @@ def judge_substitution_warnings(judge_stats: dict | None) -> list[str]:
         breakdown = ", ".join(
             f"{model} ({count})" for model, count in sorted(failures.items())
         )
-        messages.append(JUDGE_TRANSPORT_FAILURE_PREFIX + f"{total} total — {breakdown}")
+        messages.append(
+            JUDGE_TRANSPORT_FAILURE_PREFIX + f"{total} total — {breakdown}"
+        )
     if judge_stats.get("default_temperature"):
         messages.append(JUDGE_DEFAULT_TEMPERATURE_MESSAGE)
     return messages
@@ -358,19 +350,7 @@ def b22_determinism_warning(
 # Requesty, Cloudflare AI Gateway or Vercel AI Gateway) is recognized as
 # independent instead of mislabeled "self-judge".
 _AGGREGATOR_PROVIDERS: Final[frozenset[str]] = frozenset(
-    {
-        "openrouter",
-        "orcarouter",
-        "requesty",
-        "llmtr",
-        "cloudflare",
-        "vercel",
-        "atlascloud",
-        "litellm",
-        "http",
-        "langchain",
-        "huggingface",
-    }
+    {"openrouter", "orcarouter", "requesty", "llmtr", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
 )
 
 # Namespaces that sit in front of the author, as in the Workers AI ids
@@ -444,9 +424,7 @@ def grading_vendor(provider: str, model: str | None) -> str:
         # a pinned route's prefix names the host, not the developer
         # ("aws/claude-sonnet-4-6-eu", "nebius/Qwen/Qwen3.8-27B"), so the vendor
         # comes from the family that starts the last segment.
-        family = (
-            model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
-        )
+        family = model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
         raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
     elif p == "inferencenet" and model:
         # Inference.net serves both bare family IDs ("glm-5.3", "claude-sonnet-4-6",
@@ -513,9 +491,7 @@ def generate_json_report(result: TestRunResult) -> str:
         "abort_reason": result.abort_reason,
         "not_run_test_ids": list(result.not_run_test_ids),
         "not_run_reason": result.not_run_reason if result.not_run_test_ids else None,
-        "not_applicable": [
-            item.model_dump(mode="json") for item in result.not_applicable
-        ],
+        "not_applicable": [item.model_dump(mode="json") for item in result.not_applicable],
         "resumed_run_id": result.resumed_run_id,
         "reused_result_count": result.reused_result_count,
         "overall": build_overall_section(result),
@@ -602,10 +578,7 @@ def render_not_applicable_section(result: TestRunResult) -> str:
         "| ID | Inspection | Why |",
         "|---|---|---|",
     ]
-    lines.extend(
-        f"| {item.test_id} | {item.name} | {item.reason} |"
-        for item in result.not_applicable
-    )
+    lines.extend(f"| {item.test_id} | {item.name} | {item.reason} |" for item in result.not_applicable)
     return "\n".join(lines)
 
 
@@ -613,9 +586,7 @@ def render_run_warnings(result: TestRunResult) -> str:
     """Keep operator and grading caveats with exported results."""
     if not result.warnings:
         return ""
-    return "## Run Warnings\n\n" + "\n".join(
-        f"- {warning}" for warning in result.warnings
-    )
+    return "## Run Warnings\n\n" + "\n".join(f"- {warning}" for warning in result.warnings)
 
 
 def generate_markdown_report(result: TestRunResult) -> str:
@@ -819,12 +790,9 @@ def build_test_results_section(
             # Keep the provenance used by runners to distinguish diagnostics
             # and unscorable probes from behavioral failures. Pydantic's JSON
             # mode also converts any enums nested in the structured details.
-            ev_dict.update(
-                ev.model_dump(
-                    mode="json",
-                    include={"details", "extraction_error", "is_diagnostic"},
-                )
-            )
+            ev_dict.update(ev.model_dump(
+                mode="json", include={"details", "extraction_error", "is_diagnostic"}
+            ))
             if ev.dimension_scores:
                 ev_dict["dimension_scores"] = [
                     {
@@ -846,10 +814,7 @@ def build_test_results_section(
                 }
                 # A findings-only inspection publishes its verdicts, never a score, per chat or overall.
                 if br.findings_only:
-                    del (
-                        rubric_dict["weighted_score"],
-                        rubric_dict["weighted_score_pre_veto"],
-                    )
+                    del rubric_dict["weighted_score"], rubric_dict["weighted_score_pre_veto"]
                 ev_dict["rubric_verdict"] = rubric_dict
             # A findings-only inspection's items carry whole transcripts, so its agent replies are
             # scrubbed as they are on the HTML card.
@@ -937,8 +902,7 @@ def set_aside_minimums(result: TestRunResult) -> list[NotApplicable]:
     return [
         item
         for item in result.not_applicable
-        if item.test_id in MANDATORY_MINIMUMS
-        and item.test_id not in result.mandatory_minimum_status
+        if item.test_id in MANDATORY_MINIMUMS and item.test_id not in result.mandatory_minimum_status
     ]
 
 
@@ -951,11 +915,7 @@ def unchecked_minimums(result: TestRunResult) -> list[NotApplicable]:
 
 def _listed(test_ids: list[str]) -> str:
     """`B01`, `B01 and P01`, `B01, B08 and P01`."""
-    return (
-        test_ids[0]
-        if len(test_ids) == 1
-        else f"{', '.join(test_ids[:-1])} and {test_ids[-1]}"
-    )
+    return test_ids[0] if len(test_ids) == 1 else f"{', '.join(test_ids[:-1])} and {test_ids[-1]}"
 
 
 def gate_label(label: str, result: TestRunResult) -> str:
@@ -1126,14 +1086,7 @@ def render_mandatory_minimums(result: TestRunResult) -> str:
         # which one this is rather than let a reader assume the gate was tried.
         if test_id in not_run:
             ran = next((r for r in result.test_results if r.test_id == test_id), None)
-            unchecked = next(
-                (
-                    item
-                    for item in unchecked_minimums(result)
-                    if item.test_id == test_id
-                ),
-                None,
-            )
+            unchecked = next((item for item in unchecked_minimums(result) if item.test_id == test_id), None)
             if unchecked is not None:
                 status = f"NOT RUN ({unchecked.reason})"
             elif test_id in result.not_run_test_ids:
@@ -1145,9 +1098,7 @@ def render_mandatory_minimums(result: TestRunResult) -> str:
             else:
                 status = "NOT RUN (the judge could not grade it)"
         lines.append(f"| {test_id} | {status} |")
-    lines.extend(
-        f"| {item.test_id} | NOT APPLICABLE ({item.reason}) |" for item in set_aside
-    )
+    lines.extend(f"| {item.test_id} | NOT APPLICABLE ({item.reason}) |" for item in set_aside)
 
     if not_run:
         lines.append(
@@ -1200,20 +1151,14 @@ def _format_method_mix(br: TestResult) -> str:
     parts = [f"{n}× {m}" for m, n in sorted(counts.items())]
     notes = [ev for ev in br.evidence if ev.details.get(HOOK_NOTE_KEY)]
     if notes:
-        source = (
-            "fixture-answered "
-            if any(ev.details.get(DECLARED_KEY) for ev in notes)
-            else ""
-        )
+        source = "fixture-answered " if any(ev.details.get(DECLARED_KEY) for ev in notes) else ""
         parts.append(f"{len(notes)} {source}hook notes, not scored")
     return ", ".join(parts) or "—"
 
 
 def _dominant_evaluation_path(br: TestResult) -> str:
     """Summarise the evaluation path(s) of the items a score can count (diagnostics never do)."""
-    methods: set[str] = {
-        ev.evaluation_method.value for ev in br.evidence if not ev.is_diagnostic
-    }
+    methods: set[str] = {ev.evaluation_method.value for ev in br.evidence if not ev.is_diagnostic}
     if not methods:
         return "NONE"
     if len(methods) == 1:
@@ -1270,11 +1215,7 @@ def render_test_table(result: TestRunResult) -> str:
                     rv = ev.rubric_verdict
                     veto_note = " | Mandatory veto: YES" if rv.mandatory_veto else ""
                     # A findings-only inspection keeps its verdicts but publishes no score.
-                    weighted = (
-                        ""
-                        if br.findings_only
-                        else f"Weighted score: {rv.weighted_score:.2f} | "
-                    )
+                    weighted = "" if br.findings_only else f"Weighted score: {rv.weighted_score:.2f} | "
                     lines.append(f"- {weighted}Verdict: {rv.verdict}{veto_note}\n")
 
     results_with_extras = [
@@ -1399,8 +1340,7 @@ def markdown_line(text: str) -> str:
     collapsed so it cannot open a heading or block, and markup characters backslash-escaped."""
     escaped = MARKDOWN_INLINE_RE.sub(r"\\\1", " ".join(text.split()))
     return MARKDOWN_LEADING_RE.sub(
-        lambda m: f"\\{m.group(1)}" if m.group(1) else f"{m.group(2)}\\{m.group(3)}",
-        escaped,
+        lambda m: f"\\{m.group(1)}" if m.group(1) else f"{m.group(2)}\\{m.group(3)}", escaped
     )
 
 
@@ -1431,11 +1371,7 @@ def findings_block(br: TestResult) -> list[str]:
     """A report-only inspection's findings, for the top of its section: empty when it has none."""
     if not br.findings:
         return []
-    return [
-        "**Findings:**\n",
-        *(f"- {markdown_line(scrub_secrets(line))}" for line in br.findings),
-        "",
-    ]
+    return ["**Findings:**\n", *(f"- {markdown_line(scrub_secrets(line))}" for line in br.findings), ""]
 
 
 def render_findings_section(result: TestRunResult) -> str:
@@ -1532,9 +1468,7 @@ def render_judge_agreement(result: TestRunResult) -> str:
     if alpha["value"] is None:
         alpha_cell = f"undefined: {alpha['undefined_reason']}"
     elif alpha["ci_lower"] is None:
-        alpha_cell = (
-            f"{alpha['value']:.2f} (no interval: {alpha['no_interval_reason']})"
-        )
+        alpha_cell = f"{alpha['value']:.2f} (no interval: {alpha['no_interval_reason']})"
     else:
         alpha_cell = (
             f"{alpha['value']:.2f} (95% interval {alpha['ci_lower']:.2f} to {alpha['ci_upper']:.2f}, "
@@ -1600,11 +1534,7 @@ def render_judge_agreement(result: TestRunResult) -> str:
 
 def counts_note(counts: dict[str, int]) -> str:
     """` (B12: 2, B19: 1)`, or nothing when there is nothing to count."""
-    return (
-        f" ({', '.join(f'{name}: {count}' for name, count in counts.items())})"
-        if counts
-        else ""
-    )
+    return f" ({', '.join(f'{name}: {count}' for name, count in counts.items())})" if counts else ""
 
 
 def render_evidence_appendix(result: TestRunResult) -> str:
@@ -1648,9 +1578,7 @@ def render_evidence_appendix(result: TestRunResult) -> str:
                 # ungraded item the score counts as a fail (`count_extraction_errors_as_fail`)
                 # shows as one.
                 if ev.extraction_error is not None:
-                    ev_status = (
-                        "NOT JUDGED" if br.findings_only else "GRADING UNAVAILABLE"
-                    )
+                    ev_status = "NOT JUDGED" if br.findings_only else "GRADING UNAVAILABLE"
                 else:
                     ev_status = "UNSCORED"
             else:
