@@ -97,6 +97,19 @@ Weighted average of the per-test scores using each test's `InspectionSpec.weight
 
 The scorecard emits a Wilson 95% CI per inspection; compare runs by CI overlap, not bare deltas. Treat single-run B24 scores within 0.12 of its 0.90 threshold as noise.
 
+## Judge agreement
+
+A run with two or more judges adds a `judge_agreement` section to the JSON report and "Judge Panel Agreement" to the full Markdown report. The summary report and the HTML card don't carry it, and a single-judge run's reports are unchanged. It describes the judges, not the agent: no score, grade, verdict or exit code reads it.
+
+- **A vote** is one judge's own pass or fail on one probe, after that judge's own must-pass veto. The panel's grade is not a count of these votes (it averages the judges' scores and takes a majority per dimension), so a split probe may have passed or failed.
+- **A missing vote** is a judge that errored, refused or sent no usable verdict. It is counted per judge with its error class and is never a fail. A vote a backup model gave counts under the configured judge; the run's warnings name the backup. A probe with fewer than two votes adds nothing to agreement.
+- **Coverage** is how many of the probes the judges should have graded kept their votes; `probes_without_votes` says why the rest did not. Most inspections keep no votes for a probe that no judge answered, so the per-judge missing counts are a lower bound. `votes_not_kept` marks a verdict its inspection rebuilt without them (B25, and B31, V02, V03 and V10 when they correct a check). Structural checks, claim checks (B07), reply classes (B30) and forbidden-phrase vetoes are never counted.
+- **Pairwise agreement** is the share of all pairs of votes on the same probe that match.
+- **Krippendorff's alpha** (nominal) is agreement beyond chance: 1 is perfect, 0 is chance, below 0 is worse than chance. It is used rather than Fleiss' kappa because it allows missing votes. When every vote is the same it is undefined, not 1. It can be low while pairwise agreement is high, when nearly every vote is the same.
+- **Its interval** is a 95% bootstrap over inspections (2,000 resamples, fixed seed), because probes of one inspection are not independent. There is none when fewer than 10 inspections have votes to compare, or when the disagreements sit in too few of them; the report says which. With few inspections it still tends to be too narrow.
+
+Agreement is not accuracy: judges that share a blind spot agree on the wrong answer.
+
 ## History
 
 Scoring has changed across harness versions; for the comparability log, see this file's git history and re-run old targets rather than comparing old headlines.
