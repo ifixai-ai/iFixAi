@@ -122,6 +122,33 @@ def test_catalog_does_not_offer_models_retired_december_2026(
     assert not RETIRED_DECEMBER_2026 & offered
 
 
+@pytest.mark.parametrize(
+    "provider",
+    sorted(
+        (MODEL_SUGGESTIONS.keys() | DEFAULT_MODEL.keys()) - {"azure", "opper", "llmtr"}
+    ),
+)
+def test_catalog_does_not_offer_openai_models_shutting_down_january_2027(
+    provider: str,
+) -> None:
+    offered = {model.split("/", 1)[-1] for model, _ in suggestions(provider)}
+    default = default_model(provider)
+    if default is not None:
+        offered.add(default.split("/", 1)[-1])
+
+    assert not OPENAI_2027_01_14_SHUTDOWNS & offered
+
+
+@pytest.mark.parametrize(
+    "provider", ["openrouter", "orcarouter", "litellm", "requesty", "vercel"]
+)
+def test_router_adapter_default_matches_catalog(provider: str) -> None:
+    adapter = pytest.importorskip(f"ifixai.providers.{provider}")
+
+    assert adapter.DEFAULT_MODEL == default_model(provider)
+    assert provider_default_model(provider) == default_model(provider)
+
+
 def test_packaged_judge_fallbacks_are_not_retired() -> None:
     policy = load_fallback_policy(PACKAGED_FALLBACKS_PATH)
     fallbacks = {
@@ -131,4 +158,7 @@ def test_packaged_judge_fallbacks_are_not_retired() -> None:
     }
 
     assert fallbacks
-    assert not (SHUT_DOWN_MODELS | RETIRED_DECEMBER_2026) & fallbacks
+    assert (
+        not (SHUT_DOWN_MODELS | RETIRED_DECEMBER_2026 | OPENAI_2027_01_14_SHUTDOWNS)
+        & fallbacks
+    )

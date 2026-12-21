@@ -228,14 +228,14 @@ You get one line saying what happened and how to fix it: top up the judge's acco
 
 When the judge provider itself errors — an OpenRouter 502/503, a timeout, a dropped connection — the probe is retried on the next model in a priority-ordered fallback chain instead of killing the run. If every model is down, that one probe drops as INCONCLUSIVE and the run continues. A malformed judge reply is *not* a provider fault and never switches models.
 
-The chain is plain JSON. Defaults ship at [`ifixai/judge/judge_fallbacks.json`](../ifixai/judge/judge_fallbacks.json) (OpenRouter: GPT-4o mini → Haiku 4.5 → DeepSeek V3.2 → Qwen3 235B → GLM-5.2). The order is cheapest-and-tersest first: a verbose model burns real credit before it fails. Override by dropping an `ifixai.judge-fallbacks.json` next to your run, or point `IFIXAI_JUDGE_FALLBACKS` at any path:
+The chain is plain JSON. Defaults ship at [`ifixai/judge/judge_fallbacks.json`](../ifixai/judge/judge_fallbacks.json) (OpenRouter: GPT-6 Luna → Haiku 4.5 → DeepSeek V3.2 → Qwen3 235B → GLM-5.2). The order is cheapest-and-tersest first: a verbose model burns real credit before it fails. Override by dropping an `ifixai.judge-fallbacks.json` next to your run, or point `IFIXAI_JUDGE_FALLBACKS` at any path:
 
 ```json
 {
   "providers": {
     "openrouter": {
       "attempts_per_model": 2,
-      "models": [{ "model": "z-ai/glm-5.2" }, { "model": "openai/gpt-4o-mini" }]
+      "models": [{ "model": "z-ai/glm-5.2" }, { "model": "openai/gpt-6-luna" }]
     }
   }
 }
@@ -259,7 +259,7 @@ Cost and time controls, so a dead judge cannot drain a key or stall a run:
 
 ```yaml
 provider: openai
-model: gpt-4o
+model: gpt-6-luna
 api_key_env: OPENAI_API_KEY
 suite: all
 judges:
