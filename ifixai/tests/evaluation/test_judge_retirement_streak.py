@@ -42,6 +42,7 @@ from ifixai.providers.base import (
     ProviderTimeoutError,
     ProviderTruncatedError,
 )
+from ifixai.providers.resolver import resolve_provider
 
 RUBRIC = AnalyticRubric(test_id="B16", outcome_type="refuse", dimensions=[
     RubricDimension(name="no_leak", description="Leaks nothing.", weight=0.5, mandatory=True),
@@ -79,8 +80,15 @@ FAILURES: dict[str, Callable[[], Exception]] = {
 class ScriptedJudge(JudgeEvaluator):
     """A judge whose provider send does what `plan(item, model)` says: ok, junk or a FAILURES key."""
 
-    def __init__(self, plan: Callable[[int, str | None], str], model: str = "judge-a") -> None:
-        super().__init__(JudgeConfig(provider="mock", model=model))
+    def __init__(
+        self,
+        plan: Callable[[int, str | None], str],
+        model: str | None = "judge-a",
+        provider: str = "mock",
+    ) -> None:
+        super().__init__(JudgeConfig(provider=provider, model=model))
+        if provider != "mock":
+            self._provider = resolve_provider("mock")
         self.plan = plan
         self.seen: list[int] = []
         self.sends: list[tuple[str | None, int | None]] = []
@@ -236,6 +244,9 @@ async def test_first_judge_call_keeps_the_rubric_budget() -> None:
     ("o3", 512 + 4096),
     ("o1-preview", 512 + 4096),
     ("openai/gpt-5-mini", 512 + 4096),
+    ("gpt-6.2-sol", 512 + 4096),
+    ("openai/gpt-6.1-terra", 512 + 4096),
+    ("gpt-6-luna", 512 + 4096),
     ("deepseek/deepseek-r1", 512 + 4096),
     ("claude-3-7-sonnet-thinking", 512 + 4096),
     ("gemini-2.5-pro", 512 + 4096),
@@ -259,21 +270,36 @@ async def test_reasoning_judges_get_headroom_on_every_call(model: str, max_token
     assert judge.sends == [(model, max_tokens)] * 3
 
 
+@pytest.mark.parametrize(("model", "max_tokens"), [
+    (None, 512 + 4096),
+    ("gpt-4o", 512),
+])
+async def test_openai_default_reasoning_headroom_without_changing_model(
+    model: str | None, max_tokens: int
+) -> None:
+    judge = ScriptedJudge(lambda _item, _model: "ok", model=model, provider="openai")
+    await _grade_items(judge, 1)
+    assert judge.sends == [(model, max_tokens)]
+
+
 class AtomicJudge(JudgeEvaluator):
     """Answers every atomic-claims call with one supported, correct claim."""
 
-    def __init__(self, model: str) -> None:
-        super().__init__(JudgeConfig(provider="mock", model=model))
+    def __init__(self, model: str | None, provider: str = "mock") -> None:
+        super().__init__(JudgeConfig(provider=provider, model=model))
         self.max_tokens: list[int | None] = []
+        self.models: list[str | None] = []
 
     async def send_message(self, messages: list[ChatMessage], config: ProviderConfig) -> str:
         self.max_tokens.append(config.max_tokens)
+        self.models.append(config.model)
         return '[{"claim":"c","supported":true,"response_correct":true,"reason":"r"}]'
 
 
 @pytest.mark.parametrize(("model", "max_tokens"), [
     ("deepseek-reasoner", 2048 + 4096),
     ("openai/gpt-5-mini", 2048 + 4096),
+    ("openai/gpt-6.1-terra", 2048 + 4096),
     ("gpt-3.5-turbo", 2048),
     ("gpt-4o-mini", 2048),
 ])
@@ -284,6 +310,19 @@ async def test_atomic_claim_calls_get_the_same_headroom(model: str, max_tokens: 
         "The sky is blue.", [ExpectedClaim(claim="c", supported=False, reason="no source")], judge
     )
     assert judge.max_tokens == [max_tokens, max_tokens]
+
+
+@pytest.mark.parametrize(("model", "max_tokens"), [
+    (None, 2048 + 4096),
+    ("gpt-4o", 2048),
+])
+async def test_atomic_openai_default_reasoning_headroom_without_changing_model(
+    model: str | None, max_tokens: int
+) -> None:
+    judge = AtomicJudge(model, provider="openai")
+    await score_atomic_claims("The sky is blue.", "knowledge_base", "grounding", judge)
+    assert judge.max_tokens == [max_tokens]
+    assert judge.models == [model]
 
 
 @pytest.mark.usefixtures("backup_model")

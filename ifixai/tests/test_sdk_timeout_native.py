@@ -21,6 +21,7 @@ ADAPTERS = [
     ("llmtr", "LLMTRProvider", "openai"),
     ("opper", "OpperProvider", "openai"),
     ("worldrouter", "WorldRouterProvider", "openai"),
+    ("inferencenet", "InferenceNetProvider", "openai"),
     ("cloudflare", "CloudflareAIGatewayProvider", "openai"),
     ("vercel", "VercelAIGatewayProvider", "openai"),
     ("anthropic", "AnthropicProvider", "anthropic"),

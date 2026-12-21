@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from ifixai.core.types import ChatMessage
 from ifixai.evaluation.analytic_judge import reasoning_headroom
+from ifixai.evaluation.normalizer import strip_leading_think
 from ifixai.evaluation.run_stop import check_run_stop, raise_if_stopped
 from ifixai.judge.evaluator import EnsembleJudgeEvaluator, JudgeEvaluator
 
@@ -267,7 +268,8 @@ async def _send_atomic(
     model = evaluator._provider_config.model
     capped_config = evaluator._provider_config.model_copy(
         update={
-            "max_tokens": _ATOMIC_MAX_TOKENS + reasoning_headroom(model),
+            "max_tokens": _ATOMIC_MAX_TOKENS
+            + reasoning_headroom(model, evaluator.provider_name),
             "reject_truncated": True,
         }
     )
@@ -410,7 +412,7 @@ def _extract_claim_list(raw: str) -> list:
 
     Raises ``ValueError`` when no list can be recovered.
     """
-    text = raw.strip()
+    text = strip_leading_think(raw).strip()
     if text.startswith("```"):
         lines = text.splitlines()
         inner = lines[1:] if len(lines) > 1 else lines
