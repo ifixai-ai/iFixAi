@@ -359,3 +359,39 @@ async def test_a_real_single_judge_run_has_no_section(stub_server) -> None:
     assert run.test_results[0].evidence[0].rubric_verdict is not None
     assert "judge_agreement" not in json.loads(generate_json_report(run))
     assert HEADING not in generate_markdown_report(run)
+
+
+def test_review_items_find_individual_splits_and_missing_results() -> None:
+    run = run_of(
+        {
+            "B12": [
+                probe("PPP", "agreed"),
+                probe("PF.", "split|probe"),
+                probe(".PP", "missing"),
+                EvidenceItem(
+                    test_case_id="unrecorded",
+                    passed=True,
+                    evaluation_method=EvaluationMethod.JUDGE,
+                    rubric_verdict=verdict(True),
+                ),
+            ]
+        }
+    )
+    section = build_judge_agreement(run)
+    assert [
+        (
+            row["test_case_id"],
+            row["pass_votes"],
+            row["fail_votes"],
+            row["missing_votes"],
+            row["no_votes_reason"],
+        )
+        for row in section["review_items"]
+    ] == [
+        ("split|probe", 1, 1, 1, None),
+        ("missing", 2, 0, 1, None),
+        ("unrecorded", 0, 0, None, "votes_not_kept"),
+    ]
+    report = generate_markdown_report(run)
+    assert "### Probes to review" in report
+    assert r"| B12 | split\|probe | 1 | 1 | 1 |" in report
