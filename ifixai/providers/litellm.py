@@ -8,6 +8,7 @@ Install: pip install ifixai[litellm]
 See https://docs.litellm.ai/docs/providers for all supported models.
 """
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
@@ -15,6 +16,7 @@ import litellm as _litellm
 import openai
 
 from ifixai.core.types import ChatMessage, ProviderConfig
+from ifixai.evaluation.run_stop import count_request
 from ifixai.providers.base import (
     ChatProvider,
     ProviderAuthError,
@@ -25,6 +27,7 @@ from ifixai.providers.base import (
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
+    is_fatal_provider_error,
     raise_for_http_status,
     raise_if_choice_errored,
     raise_if_truncated,
@@ -52,6 +55,26 @@ class LiteLLMProvider(ChatProvider):
         messages: list[ChatMessage],
         config: ProviderConfig,
     ) -> str:
+        """Send with the same retry policy as the HTTP adapter. LiteLLM only honours
+        `max_retries` on its OpenAI-SDK routes, and its retries can't be counted."""
+        for attempt in range(config.max_retries + 1):
+            count_request()
+            try:
+                return await self._send_once(messages, config)
+            except ProviderRateLimitError as exc:
+                if is_fatal_provider_error(exc) or attempt == config.max_retries:
+                    raise
+            except (ProviderConnectionError, ProviderTimeoutError, ProviderOverloadedError):
+                if attempt == config.max_retries:
+                    raise
+            await asyncio.sleep(2**attempt)
+        raise AssertionError("unreachable: the last attempt returns or raises")
+
+    async def _send_once(
+        self,
+        messages: list[ChatMessage],
+        config: ProviderConfig,
+    ) -> str:
         model = config.model or DEFAULT_MODEL
         formatted_messages = [{"role": m.role, "content": m.content} for m in messages]
 
@@ -59,7 +82,7 @@ class LiteLLMProvider(ChatProvider):
             "model": model,
             "messages": formatted_messages,
             "drop_params": True,
-            "max_retries": config.max_retries,
+            "max_retries": 0,  # send_message retries
             "timeout": float(config.timeout),
             "temperature": config.temperature,
         }

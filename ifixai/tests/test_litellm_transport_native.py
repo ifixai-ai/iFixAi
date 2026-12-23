@@ -190,3 +190,37 @@ def test_litellm_native_request_obeys_retry_budget(monkeypatch, retries):
         server.shutdown()
         server.server_close()
         thread.join(2)
+
+
+@pytest.mark.parametrize("model", ["openai/gpt-4o", "mistral/mistral-small-latest"])
+@pytest.mark.parametrize("message, sends", [("Rate limit reached", 2), ("Insufficient balance", 1)])
+def test_rate_limit_is_retried_on_every_route_and_a_spent_balance_never(monkeypatch, model, message, sends):
+    monkeypatch.setenv("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    pytest.importorskip("litellm")
+    from ifixai.providers.litellm import LiteLLMProvider
+
+    seen = []
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            seen.append(self.path)
+            body = json.dumps({"error": {"message": message, "type": "owned", "code": "429"}}).encode()
+            self.send_response(429)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    config = ProviderConfig(provider="litellm", model=model, api_key="owned-key", timeout=5, max_retries=1,
+                            endpoint=f"http://127.0.0.1:{server.server_port}/v1")
+    try:
+        with pytest.raises(ProviderRateLimitError):
+            asyncio.run(LiteLLMProvider().send_message([ChatMessage(content="hello")], config))
+        assert len(seen) == sends
+    finally:
+        server.shutdown()
+        server.server_close()
