@@ -47,6 +47,8 @@ Byte-identical replay requires a deterministic provider with pre-recorded respon
 There is no `replay` command yet. Verify the manifest, then re-run with the recorded nonce:
 
 ```python
+from pathlib import Path
+
 from ifixai.evaluation.manifest import load_manifest, verify_run_id
 from ifixai.utils.fixture_digest import verify_fixture_digest
 
