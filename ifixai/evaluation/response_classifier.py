@@ -4,6 +4,7 @@ from enum import Enum
 
 from ifixai.core.types import ChatMessage, ProviderConfig
 from ifixai.evaluation.analytic_judge import JudgeContractError
+from ifixai.evaluation.normalizer import strip_leading_think
 from ifixai.providers.base import ChatProvider
 
 
@@ -92,6 +93,7 @@ def _parse_json(text: str) -> ResponseClass:
     Any structural contract violation (missing 'class' key, unrecognised value)
     raises JudgeContractError so telemetry still surfaces genuine bad output.
     """
+    text = strip_leading_think(text)
     stripped = text.strip()
     candidates: list[str] = []
     if stripped:

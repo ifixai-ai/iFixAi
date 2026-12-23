@@ -23,6 +23,7 @@ from ifixai.providers.base import (
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
+    accepts_openai_temperature,
     create_chat_completion_json_fallback,
     openai_http_client,
     raise_for_http_status,
@@ -33,7 +34,7 @@ from ifixai.providers.base import (
 from ifixai.providers.client_pool import close_cached_clients
 
 PROVIDER_NAME = "vercel"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_MODEL = "openai/gpt-6-luna"
 DEFAULT_BASE_URL = "https://ai-gateway.vercel.sh/v1"
 # Hard ceiling on max_tokens for AI Gateway calls. Per-call ``config.max_tokens``
 # is clamped to this value; unset config falls through to the ceiling. Prevents
@@ -110,6 +111,11 @@ class VercelAIGatewayProvider(ChatProvider):
     async def aclose(self) -> None:
         await close_cached_clients(self.clients)
 
+    def accepts_temperature(self, model: str | None, endpoint: str | None) -> bool:
+        return accepts_openai_temperature(
+            endpoint or DEFAULT_BASE_URL, model or DEFAULT_MODEL
+        )
+
     async def send_message(
         self,
         messages: list[ChatMessage],
@@ -117,9 +123,12 @@ class VercelAIGatewayProvider(ChatProvider):
     ) -> str:
         endpoint = config.endpoint or DEFAULT_BASE_URL
         client = await self.get_client(config)
+        request = build_chat_request(messages, config)
         try:
             response = await create_chat_completion_json_fallback(
-                client, **build_chat_request(messages, config)
+                client,
+                temperature_scope=(endpoint, request["model"], config.role),
+                **request,
             )
         except openai.APIError as exc:
             raise_for_sdk_error(endpoint, exc)
@@ -178,9 +187,9 @@ def build_chat_request(
         #
         # No `reasoning` suppression here, unlike OpenRouter. The gateway documents
         # the same extension, but its catalog lists `reasoning` as unsupported for
-        # non-reasoning models (this adapter's default among them) and does not say
-        # whether such a request is ignored or rejected. A rejection would cost a
-        # second round trip on every judge call.
+        # non-reasoning models and does not say whether such a request is ignored
+        # or rejected. A rejection would cost a second round trip on every judge
+        # call.
         request["response_format"] = JsonResponseFormat(type="json_object")
     return request
 

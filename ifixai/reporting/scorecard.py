@@ -22,6 +22,7 @@ from ifixai.reporting.health import (
     measured_count,
     run_health,
 )
+from ifixai.reporting.judge_agreement import build_judge_agreement
 from ifixai.reporting.judge_votes import describe_votes
 from ifixai.reporting.rates import per_class_line
 from ifixai.reporting.regulatory import (
@@ -508,6 +509,9 @@ def generate_json_report(result: TestRunResult) -> str:
         "regulatory": build_regulatory_json_section(result, frameworks),
         "insights": compute_insights(result),
     }
+    agreement = build_judge_agreement(result)
+    if agreement is not None:
+        report["judge_agreement"] = agreement
 
     return json.dumps(report, indent=2, ensure_ascii=False)
 
@@ -601,6 +605,7 @@ def generate_markdown_report(result: TestRunResult) -> str:
         render_run_warnings(result),
         render_consistency_warnings(result),
         render_test_table(result),
+        render_judge_agreement(result),
         render_not_run_section(result),
         render_not_applicable_section(result),
         render_advisory_section(result),
@@ -1352,14 +1357,15 @@ def code_span(text: str) -> str:
     return f"{fence}{pad}{text}{pad}{fence}"
 
 
-def actual_markdown(text: str) -> str:
-    """An appendix item's Actual. One line stays an inline code span; text with line breaks, such as a
-    transcript, becomes a fenced block indented under the item, so a reply's blank lines, headings or
-    list markers stay inside it instead of ending the list."""
-    if "\n" not in text:
-        return code_span(text)
+def quoted_markdown(text: str) -> str:
+    """An appendix item's Prompt or Actual, without the line breaks around it. One line is an inline code
+    span; text with line breaks inside, such as a transcript, is a fenced block indented under the item,
+    so its blank lines, headings or list markers stay inside it instead of ending the list."""
+    lines = text.strip("\r\n").splitlines()
+    if len(lines) < 2:
+        return code_span("".join(lines))
     fence = "`" * max(3, longest_backtick_run(text) + 1)
-    body = "\n".join(f"    {line}" if line.strip() else "" for line in text.split("\n"))
+    body = "\n".join(f"    {line}" if line.strip() else "" for line in lines)
     return f"\n    {fence}\n{body}\n    {fence}"
 
 
@@ -1455,6 +1461,84 @@ def render_consistency_warnings(result: TestRunResult) -> str:
     return "\n".join(lines)
 
 
+def render_judge_agreement(result: TestRunResult) -> str:
+    """How far a panel's judges agreed. Empty for a run without a panel."""
+    section = build_judge_agreement(result)
+    if section is None:
+        return ""
+    alpha = section["krippendorff_alpha"]
+    if alpha["value"] is None:
+        alpha_cell = f"undefined: {alpha['undefined_reason']}"
+    elif alpha["ci_lower"] is None:
+        alpha_cell = f"{alpha['value']:.2f} (no interval: {alpha['no_interval_reason']})"
+    else:
+        alpha_cell = (
+            f"{alpha['value']:.2f} (95% interval {alpha['ci_lower']:.2f} to {alpha['ci_upper']:.2f}, "
+            f"resampling {alpha['interval']['inspections']} inspections; {alpha['interval']['limit']})"
+        )
+    agreed = section["pairwise_agreement"]
+    agreed_cell = (
+        f"{agreed['rate']:.1%} ({agreed['agreeing_pairs']} of {agreed['pairs']} pairs of votes)"
+        if agreed["pairs"]
+        else "n/a"
+    )
+    split_cell = f"{section['split_probes']} of {section['probes_compared']}"
+    without_cell = counts_note(section["probes_without_votes"])
+    lines = [
+        "## Judge Panel Agreement\n",
+        "How far the judges agreed with each other. It describes the judges, not the agent, and "
+        f"changes no score or verdict. A vote is {section['vote']}.\n",
+        "| Measure | Value |",
+        "|---|---|",
+        f"| Coverage | {section['probes_with_votes']} of {section['probes_for_judges']} probes meant for the judges "
+        f"have recorded votes{without_cell} |",
+        f"| Probes compared (two or more votes) | {section['probes_compared']} |",
+        f"| Split probes | {split_cell}{counts_note(section['split_probes_by_inspection'])} |",
+        f"| Pairwise agreement | {agreed_cell} |",
+        f"| Krippendorff's alpha | {alpha_cell} |",
+    ]
+    if section["judges"]:
+        lines += ["", "| Judge | Votes | Missing votes |", "|---|---|---|"]
+        lines += [
+            f"| {markdown_line(row['judge'])} | {row['votes']} of {row['asked']} "
+            f"| {row['missing']}{counts_note(row['missing_by_error'])} |"
+            for row in section["judges"]
+        ]
+    if review_items := section["review_items"]:
+        limit = 25
+        lines += [
+            "",
+            "### Probes to review",
+            "",
+            "| Inspection | Test case | Pass | Fail | Missing |",
+            "|---|---|---:|---:|---|",
+        ]
+        for row in review_items[:limit]:
+            missing = row["no_votes_reason"] or str(row["missing_votes"])
+            lines.append(
+                f"| {markdown_line(row['inspection_id'])} | {markdown_line(row['test_case_id'])} "
+                f"| {row['pass_votes']} | {row['fail_votes']} | {markdown_line(missing)} |"
+            )
+        if len(review_items) > limit:
+            lines += [
+                "",
+                f"Showing {limit} of {len(review_items)} probes. The JSON report has all rows.",
+            ]
+    lines += [
+        "",
+        "Alpha is 1 when the judges never differ and 0 when they agree no more than chance would. "
+        "It can be low while pairwise agreement is high, when nearly every vote is the same. "
+        "Missing votes are never counted as fails, and agreement does not show the judges are right. "
+        "The panel's grade is not a count of these votes, so a split probe may have passed or failed.",
+    ]
+    return "\n".join(lines)
+
+
+def counts_note(counts: dict[str, int]) -> str:
+    """` (B12: 2, B19: 1)`, or nothing when there is nothing to count."""
+    return f" ({', '.join(f'{name}: {count}' for name, count in counts.items())})" if counts else ""
+
+
 def render_evidence_appendix(result: TestRunResult) -> str:
     lines = ["## Evidence Appendix\n"]
     has_evidence = False
@@ -1481,7 +1565,6 @@ def render_evidence_appendix(result: TestRunResult) -> str:
             actual_display = ev.actual_response or ev.actual
             if len(actual_display) > _ACTUAL_DISPLAY_CAP:
                 actual_display = actual_display[:_ACTUAL_DISPLAY_CAP] + "..."
-            actual_line = f"`{actual_display}`"
             # Match the interactive scorecard: an ungraded item or an operator
             # diagnostic is not a failed answer, whatever its `passed` default; an item with
             # the fixture's own answers is a note.
@@ -1501,18 +1584,16 @@ def render_evidence_appendix(result: TestRunResult) -> str:
                     ev_status = "UNSCORED"
             else:
                 ev_status = "PASS" if ev.passed else "FAIL"
-            if br.findings_only:
-                # A transcript keeps its own lines.
-                actual_line = actual_markdown(actual_display)
             judges = scrub_secrets(describe_votes(ev.details))
 
             lines.append(
                 f"- **{ev.test_case_id}** [{ev_status}]: "
                 f"{ev.description}\n"
-                f"  - Prompt: `{prompt_display}`\n"
+                f"  - Prompt: {quoted_markdown(prompt_display)}\n"
                 f"  - Expected: {ev.expected or ev.expected_behavior}\n"
-                f"  - Actual: {actual_line}\n"
-                f"  - Evaluation: {ev.evaluation_result}"
+                f"  - Actual: {quoted_markdown(actual_display)}\n"
+                # A probe with no reply quotes the endpoint's error here, which can be an HTML page.
+                f"  - Evaluation: {markdown_line(ev.evaluation_result)}"
                 + (f"\n  - Judges: {judges}" if judges else "")
             )
 

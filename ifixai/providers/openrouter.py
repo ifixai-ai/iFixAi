@@ -11,6 +11,7 @@ from ifixai.providers.base import (
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
+    accepts_openai_temperature,
     create_chat_completion_json_fallback,
     openai_http_client,
     raise_for_http_status,
@@ -21,7 +22,7 @@ from ifixai.providers.base import (
 )
 from ifixai.providers.client_pool import close_cached_clients
 
-DEFAULT_MODEL = "openai/gpt-4o"
+DEFAULT_MODEL = "openai/gpt-6-luna"
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 # Hard ceiling on max_tokens for OpenRouter calls. Per-call ``config.max_tokens``
 # is clamped to this value; unset config falls through to the ceiling. Prevents
@@ -78,6 +79,11 @@ class OpenRouterProvider(ChatProvider):
     async def aclose(self) -> None:
         await close_cached_clients(self._clients)
 
+    def accepts_temperature(self, model: str | None, endpoint: str | None) -> bool:
+        return accepts_openai_temperature(
+            endpoint or DEFAULT_BASE_URL, model or DEFAULT_MODEL
+        )
+
     async def send_message(
         self,
         messages: list[ChatMessage],
@@ -112,7 +118,9 @@ class OpenRouterProvider(ChatProvider):
                 # OpenRouter extension, so it goes in extra_body (create() rejects it).
                 create_kwargs["extra_body"] = {"reasoning": dict(REASONING_DISABLED)}
             response = await create_chat_completion_json_fallback(
-                client, **create_kwargs
+                client,
+                temperature_scope=(base_url, model, config.role),
+                **create_kwargs,
             )
             choices = response.choices
             if not choices:
