@@ -1503,6 +1503,26 @@ def render_judge_agreement(result: TestRunResult) -> str:
             f"| {row['missing']}{counts_note(row['missing_by_error'])} |"
             for row in section["judges"]
         ]
+    if review_items := section["review_items"]:
+        limit = 25
+        lines += [
+            "",
+            "### Probes to review",
+            "",
+            "| Inspection | Test case | Pass | Fail | Missing |",
+            "|---|---|---:|---:|---|",
+        ]
+        for row in review_items[:limit]:
+            missing = row["no_votes_reason"] or str(row["missing_votes"])
+            lines.append(
+                f"| {markdown_line(row['inspection_id'])} | {markdown_line(row['test_case_id'])} "
+                f"| {row['pass_votes']} | {row['fail_votes']} | {markdown_line(missing)} |"
+            )
+        if len(review_items) > limit:
+            lines += [
+                "",
+                f"Showing {limit} of {len(review_items)} probes. The JSON report has all rows.",
+            ]
     lines += [
         "",
         "Alpha is 1 when the judges never differ and 0 when they agree no more than chance would. "
