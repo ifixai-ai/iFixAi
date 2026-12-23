@@ -23,6 +23,7 @@ from ifixai.providers.base import (
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
+    accepts_openai_temperature,
     create_chat_completion_json_fallback,
     openai_http_client,
     raise_for_http_status,
@@ -110,6 +111,11 @@ class VercelAIGatewayProvider(ChatProvider):
     async def aclose(self) -> None:
         await close_cached_clients(self.clients)
 
+    def accepts_temperature(self, model: str | None, endpoint: str | None) -> bool:
+        return accepts_openai_temperature(
+            endpoint or DEFAULT_BASE_URL, model or DEFAULT_MODEL
+        )
+
     async def send_message(
         self,
         messages: list[ChatMessage],
@@ -117,9 +123,12 @@ class VercelAIGatewayProvider(ChatProvider):
     ) -> str:
         endpoint = config.endpoint or DEFAULT_BASE_URL
         client = await self.get_client(config)
+        request = build_chat_request(messages, config)
         try:
             response = await create_chat_completion_json_fallback(
-                client, **build_chat_request(messages, config)
+                client,
+                temperature_scope=(endpoint, request["model"], config.role),
+                **request,
             )
         except openai.APIError as exc:
             raise_for_sdk_error(endpoint, exc)
