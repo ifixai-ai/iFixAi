@@ -279,7 +279,7 @@ def _invoke_converse(
         )
 
     if not text_parts:
-        raise ProviderResponseError(
+        raise ProviderEmptyContentError(
             provider="bedrock",
             endpoint="",
             details="No text blocks in Bedrock converse response",
