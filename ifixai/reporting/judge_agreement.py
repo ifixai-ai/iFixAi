@@ -153,13 +153,31 @@ def build_judge_agreement(result: TestRunResult) -> dict[str, Any] | None:
         return None
     probes: dict[str, list[list[Vote]]] = defaultdict(list)
     uncovered: Counter[str] = Counter()
+    review_items = []
     for br in result.test_results:
         for item in br.evidence:
             votes = recorded_votes(item)
+            passes = sum(vote.passed is True for vote in votes)
+            fails = sum(vote.passed is False for vote in votes)
+            missing = len(votes) - passes - fails
+            reason = None
             if votes:
                 probes[br.test_id].append(votes)
-            elif br.test_id not in NO_PANEL_VOTE and (reason := missing_votes_reason(item)):
+            elif br.test_id not in NO_PANEL_VOTE and (
+                reason := missing_votes_reason(item)
+            ):
                 uncovered[reason] += 1
+            if (passes and fails) or missing or reason:
+                review_items.append(
+                    {
+                        "inspection_id": br.test_id,
+                        "test_case_id": scrub_secrets(item.test_case_id),
+                        "pass_votes": passes,
+                        "fail_votes": fails,
+                        "missing_votes": missing if votes else None,
+                        "no_votes_reason": reason,
+                    }
+                )
     covered = sum(len(rows) for rows in probes.values())
     if not covered and not uncovered:
         return None
@@ -190,6 +208,7 @@ def build_judge_agreement(result: TestRunResult) -> dict[str, Any] | None:
         "probes_compared": compared,
         "split_probes": sum(split.values()),
         "split_probes_by_inspection": split,
+        "review_items": review_items,
         "pairwise_agreement": {
             "agreeing_pairs": agreeing,
             "pairs": pairs,

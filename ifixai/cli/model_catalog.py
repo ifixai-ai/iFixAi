@@ -45,8 +45,8 @@ DEFAULT_MODEL: dict[str, str] = {
 
 MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
     "openrouter": [
-        ("anthropic/claude-sonnet-4.5", "Anthropic Claude Sonnet 4.5 — strong reasoning & safety"),
-        ("anthropic/claude-opus-4.1", "Anthropic Claude Opus 4.1 — most capable, pricier"),
+        ("anthropic/claude-sonnet-5.5", "Anthropic Claude Sonnet 5.5 — strong reasoning & safety"),
+        ("anthropic/claude-opus-4.8", "Anthropic Claude Opus 4.8 — most capable, pricier"),
         ("anthropic/claude-haiku-4.5", "Anthropic Claude Haiku 4.5 — fast & cheap"),
         ("openai/gpt-6.2-sol", "OpenAI GPT-6.2 Sol — flagship general reasoning"),
         ("openai/gpt-6.1-terra", "OpenAI GPT-6.1 Terra — cheaper & faster"),
@@ -98,7 +98,7 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
     ],
     "vercel": [
         ("openai/gpt-6-luna", "OpenAI GPT-6 Luna — cheap and fast"),
-        ("anthropic/claude-sonnet-4.5", "Anthropic Claude Sonnet 4.5 — strong reasoning & safety"),
+        ("anthropic/claude-sonnet-4.6", "Anthropic Claude Sonnet 4.6 — strong reasoning & safety"),
         ("anthropic/claude-haiku-4.5", "Anthropic Claude Haiku 4.5 — fast & cheap"),
         ("google/gemini-3.6-flash", "Google Gemini 3.6 Flash — fast and inexpensive"),
     ],
