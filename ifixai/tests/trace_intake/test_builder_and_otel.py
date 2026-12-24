@@ -113,6 +113,18 @@ def test_explicit_boundaries_and_bad_parents_are_warned():
     assert result.events[1]["parents"] == [START_ID]
 
 
+def test_invalid_explicit_parents_invalidate_declared_capture_complete():
+    spans = [
+        span("a" * 16, 10, 20, {"ifixai.event": json.dumps(
+            {"parents": ["missing"], "payload": {"kind": "output", "actor_id": "a", "label": "x"}})}),
+    ]
+    result = imp(otlp(spans, complete=True))
+    assert "explicit_parents_invalid" in codes(result)
+    assert "completeness_not_honoured" in codes(result)
+    assert result.header["capture_complete"] is False
+    assert result.events[-1]["payload"]["complete"] is False
+
+
 def test_otel_outcomes_and_semantics_warnings():
     spans = [
         span("a" * 16, 0, 10, {**TOOL}),
