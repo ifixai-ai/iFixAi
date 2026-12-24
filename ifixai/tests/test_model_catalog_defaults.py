@@ -150,7 +150,7 @@ def test_catalog_does_not_offer_models_retired_december_2026(
 @pytest.mark.parametrize(
     "provider",
     sorted(
-        (MODEL_SUGGESTIONS.keys() | DEFAULT_MODEL.keys()) - {"azure", "opper", "llmtr"}
+        (MODEL_SUGGESTIONS.keys() | DEFAULT_MODEL.keys()) - {"azure"}
     ),
 )
 def test_catalog_does_not_offer_openai_models_shutting_down_january_2027(

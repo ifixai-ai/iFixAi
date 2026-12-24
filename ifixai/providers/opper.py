@@ -21,9 +21,9 @@ from ifixai.providers.base import (
 )
 from ifixai.providers.client_pool import close_cached_clients
 
-# Opper model IDs are bare pool names ("gpt-4o-mini", "claude-sonnet-4-6") and
+# Opper model IDs are bare pool names ("gpt-6-luna", "claude-sonnet-4-6") and
 # Opper picks the route per request; "aws/claude-sonnet-4-6-eu" pins one route.
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = "gpt-6-luna"
 DEFAULT_BASE_URL = "https://api.opper.ai/v3/compat"
 # Hard ceiling on max_tokens for Opper calls. Per-call ``config.max_tokens``
 # is clamped to this value; unset config falls through to the ceiling. Prevents

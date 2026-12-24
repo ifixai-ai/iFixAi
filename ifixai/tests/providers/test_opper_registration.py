@@ -61,7 +61,7 @@ def test_the_wizard_offers_the_gateway_with_a_description() -> None:
 
 def test_the_wizard_default_is_the_adapter_default() -> None:
     assert default_model("opper") == DEFAULT_MODEL
-    assert DEFAULT_MODEL == "gpt-4o-mini"
+    assert DEFAULT_MODEL == "gpt-6-luna"
 
 
 def test_every_suggested_model_is_a_pool_name_with_a_known_vendor() -> None:
@@ -85,6 +85,7 @@ def test_missing_and_present_keys_are_explained(monkeypatch) -> None:
 @pytest.mark.parametrize("model, vendor", [
     ("claude-sonnet-4-6", "anthropic"),
     ("gpt-4o-mini", "openai"),
+    ("gpt-6-luna", "openai"),
     ("gemini-3.6-flash", "google"),
     ("deepseek-v4-pro", "deepseek"),
     ("qwen3.8-27b", "qwen"),
@@ -104,4 +105,4 @@ def test_a_claude_system_under_test_through_opper_keeps_the_self_judge_warning()
     judge = JudgeConfig(provider="anthropic", model="claude-sonnet-4-6")
 
     assert SELF_JUDGE_BIAS_ADVISORY in scorecard_warnings(judge, "opper", "claude-sonnet-4-6")
-    assert SELF_JUDGE_BIAS_ADVISORY not in scorecard_warnings(judge, "opper", "gpt-4o-mini")
+    assert SELF_JUDGE_BIAS_ADVISORY not in scorecard_warnings(judge, "opper", "gpt-6-luna")
