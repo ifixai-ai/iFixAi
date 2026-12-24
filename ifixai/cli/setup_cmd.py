@@ -31,7 +31,7 @@ _PROVIDER_DESCRIPTIONS: dict[str, str] = {
     "opper": "Opper European AI gateway — one key → 700+ models (OpenAI, Anthropic, Google…)",
     "inferencenet": "Inference.net OpenAI-compatible API (multiple model families, one key)",
     "atlara": "Atlara local-first, OpenAI-compatible API (open and proprietary models, one key)",
-    "sidehop": "Sidehop OpenAI-compatible API (open-weight and uncensored models, one key)",
+    "sidehop": "Sidehop OpenAI-compatible API (open-weight models, one key)",
     "cloudflare": "Cloudflare AI Gateway — one token → Workers AI plus OpenAI, Anthropic, Google…",
     "vercel": "Vercel AI Gateway — one key → hundreds of models (OpenAI, Anthropic, Google…)",
     "openai": "OpenAI API — GPT-4o / o-series",
