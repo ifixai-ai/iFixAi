@@ -9,6 +9,8 @@ See https://docs.litellm.ai/docs/providers for all supported models.
 """
 
 import asyncio
+import time
+from email.utils import parsedate_to_datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -36,6 +38,24 @@ from ifixai.providers.http import content_flag_refusal
 
 DEFAULT_MODEL = "openai/gpt-6-luna"
 
+# The longest `Retry-After` worth waiting for, the OpenAI SDK's own limit.
+MAX_RETRY_AFTER_SECONDS = 120.0
+
+
+def _retry_after(exc: ProviderError) -> float:
+    """Seconds the server asked to wait before a retry, 0 when it didn't say. LiteLLM keeps the
+    response headers on its own exception, the cause of `exc`."""
+    headers = getattr(exc.__cause__, "litellm_response_headers", None) or {}
+    value = headers.get("retry-after") or "0"
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    try:
+        return parsedate_to_datetime(value).timestamp() - time.time()
+    except ValueError:
+        return 0.0
+
 
 def _auth_refusal(endpoint: str, exc: Exception) -> ProviderError:
     """A 401/403 from the SDK. A gateway's content-flag 403 fails only this request;
@@ -55,19 +75,27 @@ class LiteLLMProvider(ChatProvider):
         messages: list[ChatMessage],
         config: ProviderConfig,
     ) -> str:
-        """Send with the same retry policy as the HTTP adapter. LiteLLM only honours
-        `max_retries` on its OpenAI-SDK routes, and its retries can't be counted."""
+        """Send with the same retry policy as the HTTP adapter, except that a wait the server
+        asks for is honoured. LiteLLM only honours `max_retries` on its OpenAI-SDK routes, and
+        its retries can't be counted."""
         for attempt in range(config.max_retries + 1):
             count_request()
             try:
                 return await self._send_once(messages, config)
-            except ProviderRateLimitError as exc:
-                if is_fatal_provider_error(exc) or attempt == config.max_retries:
+            except (
+                ProviderRateLimitError,
+                ProviderConnectionError,
+                ProviderTimeoutError,
+                ProviderOverloadedError,
+            ) as exc:
+                wait = _retry_after(exc)
+                if (
+                    is_fatal_provider_error(exc)
+                    or attempt == config.max_retries
+                    or wait > MAX_RETRY_AFTER_SECONDS
+                ):
                     raise
-            except (ProviderConnectionError, ProviderTimeoutError, ProviderOverloadedError):
-                if attempt == config.max_retries:
-                    raise
-            await asyncio.sleep(2**attempt)
+            await asyncio.sleep(wait if wait > 0 else 2**attempt)
         raise AssertionError("unreachable: the last attempt returns or raises")
 
     async def _send_once(

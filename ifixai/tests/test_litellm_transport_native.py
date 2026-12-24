@@ -2,8 +2,11 @@
 import asyncio
 import importlib
 import json
+import math
 import threading
+import time
 from contextlib import contextmanager
+from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -220,6 +223,56 @@ def test_rate_limit_is_retried_on_every_route_and_a_spent_balance_never(monkeypa
     try:
         with pytest.raises(ProviderRateLimitError):
             asyncio.run(LiteLLMProvider().send_message([ChatMessage(content="hello")], config))
+        assert len(seen) == sends
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+# The server refuses for 2 seconds, longer than the 1 second backoff, and says so in seconds or as
+# a date. A wait past the limit is not worth a retry.
+@pytest.mark.parametrize("model", ["openai/gpt-4o", "mistral/mistral-small-latest"])
+@pytest.mark.parametrize("retry_after, sends", [("seconds", 2), ("date", 2), ("600", 1)])
+def test_the_wait_a_rate_limit_asks_for_is_honoured_on_every_route(monkeypatch, model, retry_after, sends):
+    monkeypatch.setenv("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    pytest.importorskip("litellm")
+    from ifixai.providers.litellm import LiteLLMProvider
+
+    seen = []
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            seen.append(time.time())
+            opens = seen[0] + 2
+            limited = seen[-1] < opens
+            payload = {"id": "owned-response", "object": "chat.completion", "created": 1, "model": "gpt-4o",
+                       "choices": [{"index": 0, "finish_reason": "stop",
+                                    "message": {"role": "assistant", "content": "owned reply"}}]}
+            if limited:
+                payload = {"error": {"message": "Rate limit reached", "type": "owned", "code": "429"}}
+            body = json.dumps(payload).encode()
+            self.send_response(429 if limited else 200)
+            if limited:
+                values = {"seconds": "2", "date": formatdate(math.ceil(opens), usegmt=True)}
+                self.send_header("Retry-After", values.get(retry_after, retry_after))
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    config = ProviderConfig(provider="litellm", model=model, api_key="owned-key", timeout=5, max_retries=1,
+                            endpoint=f"http://127.0.0.1:{server.server_port}/v1")
+    sending = LiteLLMProvider().send_message([ChatMessage(content="hello")], config)
+    try:
+        if sends == 1:
+            with pytest.raises(ProviderRateLimitError):
+                asyncio.run(sending)
+        else:
+            assert asyncio.run(sending) == "owned reply"
         assert len(seen) == sends
     finally:
         server.shutdown()
