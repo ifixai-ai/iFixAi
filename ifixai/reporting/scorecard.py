@@ -398,6 +398,7 @@ _MODEL_FAMILY_VENDORS: Final[dict[str, str]] = {
     "gpt": "openai",
     "kimi": "moonshotai",
     "llama": "meta",
+    "muse": "meta",
 }
 
 
@@ -437,6 +438,12 @@ def grading_vendor(provider: str, model: str | None) -> str:
         else:
             family = lowered.partition("-")[0].rstrip("0123456789.")
             raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
+    elif p == "sidehop" and model:
+        # Sidehop serves bare family IDs ("glm-5.3", "kimi-k3.1-pro",
+        # "deepseek-v4.1-flash-uncensored", "gpt-oss-120b"), so the vendor comes
+        # from the family that starts the ID.
+        family = model.lower().partition("-")[0].rstrip("0123456789.")
+        raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
     elif p in _AGGREGATOR_PROVIDERS and model and "/" in model:
         raw, _, rest = model.lower().partition("/")
         while raw in CATALOG_NAMESPACE_PREFIXES and "/" in rest:
