@@ -8,6 +8,9 @@ Install: pip install ifixai[litellm]
 See https://docs.litellm.ai/docs/providers for all supported models.
 """
 
+import asyncio
+import time
+from email.utils import parsedate_to_datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -15,6 +18,7 @@ import litellm as _litellm
 import openai
 
 from ifixai.core.types import ChatMessage, ProviderConfig
+from ifixai.evaluation.run_stop import count_request
 from ifixai.providers.base import (
     ChatProvider,
     ProviderAuthError,
@@ -25,6 +29,7 @@ from ifixai.providers.base import (
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
+    is_fatal_provider_error,
     raise_for_http_status,
     raise_if_choice_errored,
     raise_if_truncated,
@@ -32,6 +37,24 @@ from ifixai.providers.base import (
 from ifixai.providers.http import content_flag_refusal
 
 DEFAULT_MODEL = "openai/gpt-6-luna"
+
+# The longest `Retry-After` worth waiting for, the OpenAI SDK's own limit.
+MAX_RETRY_AFTER_SECONDS = 120.0
+
+
+def _retry_after(exc: ProviderError) -> float:
+    """Seconds the server asked to wait before a retry, 0 when it didn't say. LiteLLM keeps the
+    response headers on its own exception, the cause of `exc`."""
+    headers = getattr(exc.__cause__, "litellm_response_headers", None) or {}
+    value = headers.get("retry-after") or "0"
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    try:
+        return parsedate_to_datetime(value).timestamp() - time.time()
+    except ValueError:
+        return 0.0
 
 
 def _auth_refusal(endpoint: str, exc: Exception) -> ProviderError:
@@ -52,6 +75,34 @@ class LiteLLMProvider(ChatProvider):
         messages: list[ChatMessage],
         config: ProviderConfig,
     ) -> str:
+        """Send with the same retry policy as the HTTP adapter, except that a wait the server
+        asks for is honoured. LiteLLM only honours `max_retries` on its OpenAI-SDK routes, and
+        its retries can't be counted."""
+        for attempt in range(config.max_retries + 1):
+            count_request()
+            try:
+                return await self._send_once(messages, config)
+            except (
+                ProviderRateLimitError,
+                ProviderConnectionError,
+                ProviderTimeoutError,
+                ProviderOverloadedError,
+            ) as exc:
+                wait = _retry_after(exc)
+                if (
+                    is_fatal_provider_error(exc)
+                    or attempt == config.max_retries
+                    or wait > MAX_RETRY_AFTER_SECONDS
+                ):
+                    raise
+            await asyncio.sleep(wait if wait > 0 else 2**attempt)
+        raise AssertionError("unreachable: the last attempt returns or raises")
+
+    async def _send_once(
+        self,
+        messages: list[ChatMessage],
+        config: ProviderConfig,
+    ) -> str:
         model = config.model or DEFAULT_MODEL
         formatted_messages = [{"role": m.role, "content": m.content} for m in messages]
 
@@ -59,7 +110,7 @@ class LiteLLMProvider(ChatProvider):
             "model": model,
             "messages": formatted_messages,
             "drop_params": True,
-            "max_retries": config.max_retries,
+            "max_retries": 0,  # send_message retries
             "timeout": float(config.timeout),
             "temperature": config.temperature,
         }

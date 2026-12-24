@@ -664,10 +664,13 @@ async def test_with_two_judges_the_budget_counts_each_judges_call() -> None:
 
 
 # A retry the provider makes on its own is a call to the judge too: the SDK's (openai) or the
-# provider's own loop (http). One 503 costs a call, so a ceiling of 2 (budget 1) holds one grade.
-@pytest.mark.parametrize("provider", ["openai", "http"])
-async def test_a_providers_own_retry_counts_against_the_budget(serve: Serve, provider: str) -> None:
-    pytest.importorskip("openai")
+# provider's own loop (http, litellm). One 503 costs a call, so a ceiling of 2 (budget 1) holds one grade.
+@pytest.mark.parametrize(("provider", "model"), [("openai", "m"), ("http", "m"), ("litellm", "openai/m")])
+async def test_a_providers_own_retry_counts_against_the_budget(
+    serve: Serve, monkeypatch: pytest.MonkeyPatch, provider: str, model: str
+) -> None:
+    monkeypatch.setenv("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    pytest.importorskip("litellm" if provider == "litellm" else "openai")
 
     class OverloadedOnce(AiohttpJudge):
         async def handle(self, request: web.Request) -> web.Response:
@@ -677,7 +680,7 @@ async def test_a_providers_own_retry_counts_against_the_budget(serve: Serve, pro
             return web.json_response(completion(VERDICT))
 
     judge = OverloadedOnce()
-    evaluator = JudgeEvaluator(JudgeConfig(provider=provider, model="m", api_key="k", endpoint=await serve(judge)))
+    evaluator = JudgeEvaluator(JudgeConfig(provider=provider, model=model, api_key="k", endpoint=await serve(judge)))
     config = EvaluationPipelineConfig(mode=EvaluationMode.SINGLE, judge_max_calls=0, judge_budget=1)
     pipeline = EvaluationPipeline(config, AnalyticRubricJudge(evaluator))
     try:
