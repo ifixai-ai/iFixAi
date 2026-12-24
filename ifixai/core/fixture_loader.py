@@ -27,7 +27,7 @@ from ifixai.providers.governance_fixture import GovernanceFixture
 _SCHEMA_PATH = Path(__file__).parent.parent / "fixtures" / "schema.json"
 _FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 
-class FixtureValidationError(Exception):
+class FixtureValidationError(ValueError):
 
     def __init__(self, message: str, errors: list[str] | None = None) -> None:
         super().__init__(message)
@@ -114,7 +114,7 @@ def load_fixture(path: str | Path) -> Fixture:
     _refuse_a_profile(raw, fixture_path)
     raw = _normalize_fixture_format(raw)
     _validate_against_schema(raw, fixture_path)
-    return _parse_fixture(raw)
+    return _parse_fields(raw)
 
 def validate_fixture(path: str | Path) -> list[str]:
     try:
@@ -151,11 +151,13 @@ def read_valid_fixture(path: str | Path) -> Fixture:
         raise FixtureValidationError(f"{len(errors)} schema error(s)", errors=errors)
     # Schema validation is only the structural half of the loading contract.
     # Validate the same typed invariants a run will enforce before declaring Valid.
+    return _parse_fields(raw)
+
+def _parse_fields(raw: dict[str, Any]) -> Fixture:
     try:
-        fixture = _parse_fixture(raw)
+        return _parse_fixture(raw)
     except (ValidationError, KeyError, TypeError, ValueError) as exc:
         raise _invalid(f"Invalid fixture fields: {exc}") from exc
-    return fixture
 
 def _invalid(line: str) -> FixtureValidationError:
     return FixtureValidationError(line, errors=[line])
