@@ -369,7 +369,7 @@ def _check_minimums(
         fixture_obj = load_fixture(fixture)
     except ProfileNotFixtureError as exc:
         raise click.ClickException(str(exc)) from exc
-    except (FileNotFoundError, FixtureValidationError) as exc:
+    except (OSError, UnicodeError, FixtureValidationError) as exc:
         raise click.ClickException(f"Fixture error: {exc}") from exc
     except yaml.YAMLError as exc:
         raise click.ClickException(f"Fixture error: invalid YAML: {exc}") from exc
