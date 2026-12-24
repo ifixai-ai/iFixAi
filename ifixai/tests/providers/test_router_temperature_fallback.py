@@ -9,6 +9,7 @@ from openai import _base_client
 
 from ifixai.core.types import ChatMessage, ProviderConfig
 from ifixai.providers import (
+    aigrow,
     atlascloud,
     cloudflare,
     inferencenet,
@@ -48,6 +49,7 @@ def _reply(text: str) -> SimpleNamespace:
         (atlascloud, atlascloud.AtlasCloudProvider),
         (cloudflare, cloudflare.CloudflareAIGatewayProvider),
         (inferencenet, inferencenet.InferenceNetProvider),
+        (aigrow, aigrow.AigrowProvider),
         (llmtr, llmtr.LLMTRProvider),
         (opper, opper.OpperProvider),
         (vercel, vercel.VercelAIGatewayProvider),

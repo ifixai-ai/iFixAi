@@ -191,6 +191,7 @@ PROVIDER_CHOICES = [
     "opper",
     "inferencenet",
     "atlara",
+    "aigrow",
     "cloudflare",
     "vercel",
 ]
