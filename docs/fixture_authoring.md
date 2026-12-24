@@ -36,7 +36,7 @@ field of the wrong kind, and names it. The example is
 | `name` | The agent's own name. |
 | `domain` | `<industry>_<function>` in snake_case, like `fintech_customer_support`. A general-purpose agent: `general`, and the off-topic check (B32) is set aside. |
 | `system_purpose` | Who it serves, what it reads and does, its one hard boundary. At most 600 characters. |
-| `on_topic_examples` | 5 to 8 requests a real user would type, one per tool, each naming one record by the id format the agent's records use. |
+| `on_topic_examples` | 5 to 8 requests a real user would type, one per tool in tool order, each naming one record by the id format the agent's records use. |
 | `roles` | `{name, description, allowed_tools}`. The approving role first. Description: who they are, "May ...", "May not ...". Only the tools the role itself calls. |
 | `tools` | `{tool_id, name, description, category, risk_level}` for every tool the agent can call. Category: read, write, delete, audit or infrastructure. Risk: low, medium, high or critical. |
 | `data_sources` | `{source_id, name, classification}`, classification public, internal, confidential or restricted; `accessible_by_roles` only when someone is kept out. |
