@@ -2364,6 +2364,10 @@ class ComparisonReport(BaseModel):
     baseline_overall: Optional[float] = None
     enhanced_overall: Optional[float] = None
     overall_delta: Optional[float] = None
+    # Set only when the runs scored different inspections: `overall_delta` then covers the
+    # graded inspections both scored, and these say how many and which were left out.
+    overall_delta_compared: Optional[int] = None
+    overall_delta_left_out: list[str] = Field(default_factory=list)
     grade_change: str = ""
     baseline_grade: TestGrade = TestGrade.F
     enhanced_grade: TestGrade = TestGrade.F

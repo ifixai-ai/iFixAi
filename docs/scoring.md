@@ -97,6 +97,8 @@ Weighted average of the per-test scores using each test's `InspectionSpec.weight
 
 The scorecard emits a Wilson 95% CI per inspection; compare runs by CI overlap, not bare deltas. Treat single-run B24 scores within 0.12 of its 0.90 threshold as noise.
 
+When two runs scored different inspections (one was inconclusive, not run, or new), `ifixai compare` works out the overall change on the graded inspections both runs scored, with the weights and mandatory cap above, and names the ones it left out. Each run's own score and grade stay as published. With the same inspections on both sides the change is the difference of the two published scores. Either way it is a bare delta.
+
 ## Judge agreement
 
 A run with two or more judges adds a `judge_agreement` section to the JSON report and "Judge Panel Agreement" to the full Markdown report. The summary report and the HTML card don't carry it, and a single-judge run's reports are unchanged. It describes the judges, not the agent: no score, grade, verdict or exit code reads it.

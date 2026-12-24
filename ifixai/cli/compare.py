@@ -12,7 +12,7 @@ from ifixai.core.types import (
     TestStatus,
 )
 from ifixai.harness.registry import SPEC_BY_ID
-from ifixai.reporting.comparison import compare_scorecards
+from ifixai.reporting.comparison import compare_scorecards, coverage_note
 from ifixai.reporting.scorecard import render_partial_banner, render_resumed_banner
 
 
@@ -53,6 +53,10 @@ def compare(baseline: str, enhanced: str) -> None:
     else:
         delta_sign = "+" if report.overall_delta >= 0 else ""
         click.echo(f"  Delta:    {delta_sign}{report.overall_delta:.1%}")
+
+    note = coverage_note(report.overall_delta_compared, report.overall_delta_left_out)
+    if note:
+        click.echo(click.style(f"  Warning: {note}", fg="yellow"))
 
     if report.fixture_mismatch:
         click.echo(click.style("  Warning: fixtures differ between runs.", fg="yellow"))

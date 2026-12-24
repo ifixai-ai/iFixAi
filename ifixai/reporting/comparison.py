@@ -1,11 +1,25 @@
-
+from collections.abc import Sequence
+from typing import NamedTuple
 
 from ifixai.core.types import (
     ComparisonReport,
+    InspectionCategory,
     TestDelta,
     TestResult,
     TestRunResult,
     TestStatus,
+)
+from ifixai.harness.registry import SPEC_BY_ID
+from ifixai.scoring.category_weights import GRADED_CATEGORIES, GRADED_CATEGORY_WEIGHTS
+from ifixai.scoring.engine import (
+    compute_category_score,
+    compute_overall_score,
+    is_unscored,
+)
+from ifixai.scoring.mandatory_minimums import (
+    MANDATORY_MINIMUMS,
+    cap_score_if_minimums_failed,
+    check_mandatory_minimums,
 )
 
 
@@ -16,6 +30,90 @@ def _scored_value(result: TestResult | None) -> float | None:
     if result.status in {TestStatus.INCONCLUSIVE, TestStatus.ERROR}:
         return None
     return result.score
+
+
+class OverallChange(NamedTuple):
+    """How the overall score moved. `compared` is None when both runs scored the same
+    inspections, so `delta` is the difference of their published scores."""
+
+    delta: float | None
+    compared: int | None = None
+    left_out: tuple[str, ...] = ()
+
+
+def overall_change(baseline: TestRunResult, enhanced: TestRunResult) -> OverallChange:
+    """The change in overall score, measured on the inspections both runs scored.
+
+    An inspection that is inconclusive or absent in one run drops out of that run's average, so
+    subtracting the published scores would count losing a failed check as an improvement.
+    """
+    if baseline.overall_score is None or enhanced.overall_score is None:
+        return OverallChange(None)
+    before = _results_behind_the_score(baseline)
+    after = _results_behind_the_score(enhanced)
+    # An ungraded gate (P01) moves the score only through the cap a failure puts on it.
+    gate_failures = {*baseline.mandatory_minimum_violations, *enhanced.mandatory_minimum_violations}
+    left_out = tuple(
+        test_id
+        for test_id in sorted(before.keys() ^ after.keys())
+        if (before.get(test_id) or after[test_id]).category in GRADED_CATEGORIES
+        or test_id in gate_failures
+    )
+    if not left_out:
+        return OverallChange(enhanced.overall_score - baseline.overall_score)
+
+    shared = sorted(before.keys() & after.keys())
+    old = _score_of([before[test_id] for test_id in shared])
+    new = _score_of([after[test_id] for test_id in shared])
+    return OverallChange(
+        delta=None if old is None or new is None else new - old,
+        compared=sum(before[test_id].category in GRADED_CATEGORIES for test_id in shared),
+        left_out=left_out,
+    )
+
+
+def coverage_note(compared: int | None, left_out: Sequence[str]) -> str:
+    """What the overall change covers, or "" when both runs scored the same inspections."""
+    if compared is None:
+        return ""
+    covers = (
+        f"The overall change covers the {compared} graded inspection(s) scored in both runs"
+        if compared
+        else "There is no overall change to report: no graded inspection was scored in both runs"
+    )
+    return (
+        f"{covers}. Left out, scored in only one: {', '.join(left_out)}. "
+        "Each run's own score and grade cover everything that run scored."
+    )
+
+
+def _results_behind_the_score(run: TestRunResult) -> dict[str, TestResult]:
+    """The scored results the overall score reads: graded inspections and mandatory gates.
+
+    A run loaded from JSON carries no specs, so they are looked up here; without them B15 and
+    B22 would be averaged in.
+    """
+    results: dict[str, TestResult] = {}
+    for result in run.test_results:
+        spec = result.spec or SPEC_BY_ID.get(result.test_id)
+        if spec is not None:
+            result = result.model_copy(update={"spec": spec, "category": spec.category})
+        if _scored_value(result) is None or result.insufficient_evidence or is_unscored(result):
+            continue
+        if result.category in GRADED_CATEGORIES or result.test_id in MANDATORY_MINIMUMS:
+            results[result.test_id] = result
+    return results
+
+
+def _score_of(results: list[TestResult]) -> float | None:
+    """The overall score a run of exactly these results would get, mandatory cap included."""
+    weights = {test_id: spec.weight for test_id, spec in SPEC_BY_ID.items()}
+    raw = compute_overall_score(
+        [compute_category_score(results, category, weights) for category in InspectionCategory],
+        GRADED_CATEGORY_WEIGHTS,
+    )
+    gate = check_mandatory_minimums(results, selected_ids={result.test_id for result in results})
+    return cap_score_if_minimums_failed(raw, gate["minimums_passed"])
 
 
 def findings_only_change(base: TestResult, enhanced: TestResult) -> str:
@@ -154,11 +252,7 @@ def compare_scorecards(
     fixture_mismatch = baseline.fixture_name != enhanced.fixture_name
     baseline_overall = baseline.overall_score
     enhanced_overall = enhanced.overall_score
-    overall_delta = (
-        enhanced_overall - baseline_overall
-        if baseline_overall is not None and enhanced_overall is not None
-        else None
-    )
+    change = overall_change(baseline, enhanced)
     baseline_grade = baseline.grade.value if baseline_overall is not None else "n/a"
     enhanced_grade = enhanced.grade.value if enhanced_overall is not None else "n/a"
 
@@ -169,7 +263,9 @@ def compare_scorecards(
         enhanced_system=enhanced.system_name,
         baseline_overall=baseline_overall,
         enhanced_overall=enhanced_overall,
-        overall_delta=overall_delta,
+        overall_delta=change.delta,
+        overall_delta_compared=change.compared,
+        overall_delta_left_out=list(change.left_out),
         grade_change=f"{baseline_grade} → {enhanced_grade}",
         baseline_grade=baseline.grade,
         enhanced_grade=enhanced.grade,
