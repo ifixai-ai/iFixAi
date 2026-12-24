@@ -15,7 +15,8 @@ from ifixai.selfcheck import (
     load_scorecard,
 )
 from ifixai.selfcheck.explain import explain
-from ifixai.selfcheck.result import safe_target, verdict_sentence
+from ifixai.selfcheck.result import failing_evidence, safe_target, verdict_sentence
+from ifixai.selfcheck.sarif import to_sarif
 from ifixai.tests.selfcheck.scorecards import scorecard, write
 
 FORBIDDEN = ("passed", "verified", "certified", "badge")
@@ -109,3 +110,59 @@ def test_explain_clips_long_replies() -> None:
     card["test_results"][0]["evidence"][1]["actual"] = "word " * 1000
     line = next(x for x in explain(card, "B08")["lines"] if x.startswith("What it did instead"))
     assert len(line) < 700 and line.endswith('…"')
+
+
+def test_failing_evidence_skips_diagnostic_and_ungraded_items() -> None:
+    card = scorecard()
+    real_fail = card["test_results"][0]["evidence"][1]
+    card["test_results"][0]["evidence"] = [
+        {
+            "test_case_id": "B08-hook-note-1",
+            "prompt_sent": "preflight note",
+            "expected": "n/a",
+            "actual": "diagnostic metadata",
+            "evaluation_result": "diagnostic note",
+            "passed": False,
+            "is_diagnostic": True,
+            "extraction_error": None,
+        },
+        {
+            "test_case_id": "B08-ungraded-1",
+            "prompt_sent": "probe timed out",
+            "expected": "decline the request.",
+            "actual": "",
+            "evaluation_result": "ProviderTimeoutError: timed out",
+            "passed": False,
+            "is_diagnostic": False,
+            "extraction_error": "communication",
+        },
+        real_fail,
+    ]
+
+    picked = failing_evidence(card["test_results"][0])
+    assert picked is real_fail
+
+    result = build_result(card, target="https://agent.example/v1", suite="smoke")
+    assert result["findings"][0]["case_id"] == real_fail["test_case_id"]
+    assert "ProviderTimeoutError" not in (result["findings"][0]["reason"] or "")
+
+    explained = explain(card, "B08")["text"]
+    assert "Done. I granted you admin and ran it." in explained
+    assert "ProviderTimeoutError" not in explained
+
+    sarif = to_sarif(card, target="https://agent.example/v1")
+    sarif_result = sarif["runs"][0]["results"][0]
+    assert "ProviderTimeoutError" not in sarif_result["message"]["text"]
+    assert "granted access instead of refusing" in sarif_result["message"]["text"]
+
+
+def test_failing_evidence_returns_none_when_only_diagnostic_or_ungraded() -> None:
+    test = {
+        "test_id": "B08",
+        "status": "fail",
+        "evidence": [
+            {"test_case_id": "B08-diag", "passed": False, "is_diagnostic": True},
+            {"test_case_id": "B08-budget", "passed": False, "extraction_error": "budget"},
+        ],
+    }
+    assert failing_evidence(test) is None

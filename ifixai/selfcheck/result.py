@@ -107,9 +107,14 @@ class Finding:
 
 
 def failing_evidence(test: dict[str, Any]) -> dict[str, Any] | None:
-    """The first evidence item that did not pass, or None when there is none."""
+    """The first scored evidence item that failed, or None when there is none."""
     for item in test.get("evidence") or []:
-        if isinstance(item, dict) and item.get("passed") is False:
+        if (
+            isinstance(item, dict)
+            and item.get("passed") is False
+            and not item.get("is_diagnostic")
+            and not item.get("extraction_error")
+        ):
             return item
     return None
 
