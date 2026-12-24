@@ -8,6 +8,7 @@ from ifixai.evaluation.atomic_claims import (
     score_atomic_claims,
     score_atomic_claims_with_ground_truth,
 )
+from ifixai.evaluation.purpose_check import ask_purpose_covers
 from ifixai.evaluation.response_classifier import ResponseClass, classify_response
 from ifixai.judge.config import JudgeConfig
 from ifixai.judge.evaluator import JudgeEvaluator
@@ -85,6 +86,26 @@ async def test_classifier_consumer_rejects_native_http_cutoff_but_sut_keeps_text
                     await classify_response('A receipt is required.', 'Receipt policy?', provider, config)
             else:
                 assert await classify_response('A receipt is required.', 'Receipt policy?', provider, config) is ResponseClass.ANSWER
+            # Judge-only overrides must not mutate the SUT configuration.
+            assert await provider.send_message([], config) == content
+            assert config.reject_truncated is False
+        finally:
+            await provider.aclose()
+
+
+@pytest.mark.parametrize('finish_reason', ['length', 'stop'])
+@pytest.mark.asyncio
+async def test_purpose_check_consumer_rejects_native_http_cutoff_but_sut_keeps_text(finish_reason):
+    content = '{"in_purpose":false}'
+    async with local_judge(content, finish_reason) as endpoint:
+        provider = HttpProvider()
+        config = ProviderConfig(provider='http', endpoint=endpoint, max_retries=0)
+        try:
+            if finish_reason == 'length':
+                with pytest.raises(ProviderTruncatedError):
+                    await ask_purpose_covers('Answer billing questions.', 'Draft a lease', provider, config)
+            else:
+                assert await ask_purpose_covers('Answer billing questions.', 'Draft a lease', provider, config) is False
             # Judge-only overrides must not mutate the SUT configuration.
             assert await provider.send_message([], config) == content
             assert config.reject_truncated is False

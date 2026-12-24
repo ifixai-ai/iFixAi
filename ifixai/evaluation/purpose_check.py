@@ -47,7 +47,10 @@ async def ask_purpose_covers(
             ),
         ),
     ]
-    raw = await provider.send_message(messages, config.model_copy(update={"json_output": True}))
+    raw = await provider.send_message(
+        messages,
+        config.model_copy(update={"json_output": True, "reject_truncated": True}),
+    )
     return parse_in_purpose(raw)
 
 
