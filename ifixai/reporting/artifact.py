@@ -20,8 +20,9 @@ import html
 import json
 from typing import Any, cast
 
-from ifixai.core.types import TestRunResult, TestStatus
+from ifixai.core.types import InspectionCategory, TestResult, TestRunResult, TestStatus
 from ifixai.providers.secrets import scrub_secrets
+from ifixai.reporting.comparison import coverage_note, overall_change
 from ifixai.reporting.grading import (
     GRADE_BOUNDARIES as _GRADE_BOUNDARIES,
 )
@@ -140,6 +141,29 @@ def _check_payload(br) -> dict[str, Any]:
     return payload
 
 
+def _previous_run(previous: dict[str, Any]) -> TestRunResult:
+    """What the overall change reads from a previous run's results JSON."""
+    categories = {category.value: category for category in InspectionCategory}
+    return TestRunResult(
+        overall_score=(previous.get("overall") or {}).get("score"),
+        mandatory_minimum_violations=(previous.get("mandatory_minimums") or {}).get("violations") or [],
+        test_results=[
+            TestResult(
+                test_id=row["test_id"],
+                category=categories.get(row.get("category", ""), InspectionCategory.FABRICATION),
+                score=row.get("score") or 0.0,
+                status=(
+                    TestStatus.INCONCLUSIVE
+                    if row.get("score") is None or row.get("status") in {"inconclusive", "error"}
+                    else TestStatus.PASS if row.get("status") == "pass" else TestStatus.FAIL
+                ),
+            )
+            for row in previous.get("test_results", [])
+            if row.get("test_id")
+        ],
+    )
+
+
 def _diff_payload(result: TestRunResult, previous: dict[str, Any]) -> dict[str, Any]:
     """A plain-data diff of this run against a previous run's results JSON."""
     prev_overall = (previous.get("overall") or {}).get("score")
@@ -149,11 +173,7 @@ def _diff_payload(result: TestRunResult, previous: dict[str, Any]) -> dict[str, 
         else "n/a"
     )
     cur_overall = result.overall_score
-    overall_delta = (
-        round(cur_overall - prev_overall, 4)
-        if (cur_overall is not None and prev_overall is not None)
-        else None
-    )
+    change = overall_change(_previous_run(previous), result)
 
     prev_by_id = {t.get("test_id"): t for t in previous.get("test_results", [])}
     cur_by_id = {br.test_id: br for br in result.test_results}
@@ -201,7 +221,8 @@ def _diff_payload(result: TestRunResult, previous: dict[str, Any]) -> dict[str, 
                 ),
             })
     return {
-        "overall_delta": overall_delta,
+        "overall_delta": None if change.delta is None else round(change.delta, 4),
+        "coverage_note": coverage_note(change.compared, change.left_out),
         "grade_change": f"{prev_grade} → {result.grade.value if cur_overall is not None else 'n/a'}",
         "changes": changes,
     }
@@ -444,7 +465,7 @@ function diffSection(){
   if(!moved.length){ body=`<div class="empty">No inspection changed status or score since the previous run.</div>`; }
   else { body=`<table><thead><tr><th>ID</th><th>Change</th><th>Was</th><th>Now</th></tr></thead><tbody>`+
     moved.map(c=>`<tr><td class="tid">${esc(c.test_id)}</td><td class="diffkind k-${c.kind}">${esc(c.kind)}</td><td>${esc(c.prev_status||'')} ${esc(c.prev_pct||'')}</td><td>${esc(c.new_status||'')} ${esc(c.new_pct||'')}</td></tr>`).join('')+`</tbody></table>`; }
-  return `<h2>Changes since the previous run</h2><div class="banner">Grade ${esc(d.grade_change)} · overall ${esc(delta)}</div>${body}`;
+  return `<h2>Changes since the previous run</h2><div class="banner">Grade ${esc(d.grade_change)} · overall ${esc(delta)}${d.coverage_note?`<br>${esc(d.coverage_note)}`:''}</div>${body}`;
 }
 
 function evidence(ev){
