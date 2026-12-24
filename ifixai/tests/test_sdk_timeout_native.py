@@ -20,6 +20,7 @@ ADAPTERS = [
     ("requesty", "RequestyProvider", "openai"),
     ("llmtr", "LLMTRProvider", "openai"),
     ("opper", "OpperProvider", "openai"),
+    ("worldrouter", "WorldRouterProvider", "openai"),
     ("inferencenet", "InferenceNetProvider", "openai"),
     ("atlara", "AtlaraProvider", "openai"),
     ("cloudflare", "CloudflareAIGatewayProvider", "openai"),

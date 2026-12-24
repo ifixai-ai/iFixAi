@@ -350,7 +350,7 @@ def b22_determinism_warning(
 # Requesty, Cloudflare AI Gateway or Vercel AI Gateway) is recognized as
 # independent instead of mislabeled "self-judge".
 _AGGREGATOR_PROVIDERS: Final[frozenset[str]] = frozenset(
-    {"openrouter", "orcarouter", "requesty", "llmtr", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
+    {"openrouter", "orcarouter", "requesty", "llmtr", "worldrouter", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
 )
 
 # Namespaces that sit in front of the author, as in the Workers AI ids
@@ -426,6 +426,17 @@ def grading_vendor(provider: str, model: str | None) -> str:
         # comes from the family that starts the last segment.
         family = model.lower().rpartition("/")[2].partition("-")[0].rstrip("0123456789.")
         raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
+    elif p == "worldrouter" and model and "/" not in model:
+        # WorldRouter model IDs are bare ("claude-sonnet-5-5", "deepseek-v4-flash"),
+        # so the vendor comes from the family named before the first dash.
+        identifier = model.lower()
+        # The awsb- route prefix does not change the Claude model's maker.
+        # Limit normalization to Claude IDs rather than assuming all routes
+        # under this prefix belong to Anthropic.
+        if identifier.startswith("awsb-claude-"):
+            identifier = identifier.removeprefix("awsb-")
+        family = identifier.partition("-")[0]
+        raw = _MODEL_FAMILY_VENDORS.get(family, family)
     elif p in ("inferencenet", "atlara") and model:
         # Inference.net serves both bare family IDs ("glm-5.3", "claude-sonnet-4-6",
         # "kimi-k3.1-pro-cyber", "deepseek-v4.1-flash") and vendor-prefixed IDs

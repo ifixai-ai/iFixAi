@@ -72,6 +72,11 @@ except ImportError:
     OpperProvider = None  # type: ignore[assignment,misc]
 
 try:
+    from ifixai.providers.worldrouter import WorldRouterProvider
+except ImportError:
+    WorldRouterProvider = None  # type: ignore[assignment,misc]
+
+try:
     from ifixai.providers.inferencenet import InferenceNetProvider
 except ImportError:
     InferenceNetProvider = None  # type: ignore[assignment,misc]
@@ -108,6 +113,7 @@ REGISTERED_PROVIDERS: tuple[str, ...] = (
     "requesty",
     "llmtr",
     "opper",
+    "worldrouter",
     "inferencenet",
     "atlara",
     "cloudflare",
@@ -135,6 +141,7 @@ _PROVIDER_MAP: dict[str, type] = {
         "requesty": RequestyProvider,
         "llmtr": LLMTRProvider,
         "opper": OpperProvider,
+        "worldrouter": WorldRouterProvider,
         "inferencenet": InferenceNetProvider,
         "atlara": AtlaraProvider,
         "cloudflare": CloudflareAIGatewayProvider,
@@ -255,6 +262,7 @@ _PROVIDER_CREDENTIAL_ENV_VARS: dict[str, tuple[str, ...]] = {
     "requesty": ("REQUESTY_API_KEY",),
     "llmtr": ("LLMTR_API_KEY",),
     "opper": ("OPPER_API_KEY",),
+    "worldrouter": ("WORLDROUTER_API_KEY",),
     "inferencenet": ("INFERENCE_API_KEY",),
     "atlara": ("ATLARA_API_KEY",),
     "cloudflare": ("CLOUDFLARE_API_TOKEN",),
