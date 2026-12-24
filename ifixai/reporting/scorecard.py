@@ -429,12 +429,19 @@ def grading_vendor(provider: str, model: str | None) -> str:
     elif p == "worldrouter" and model and "/" not in model:
         # WorldRouter model IDs are bare ("claude-sonnet-5-5", "deepseek-v4-flash"),
         # so the vendor comes from the family named before the first dash.
-        family = model.lower().partition("-")[0]
+        identifier = model.lower()
+        # The awsb- route prefix does not change the Claude model's maker.
+        # Limit normalization to Claude IDs rather than assuming all routes
+        # under this prefix belong to Anthropic.
+        if identifier.startswith("awsb-claude-"):
+            identifier = identifier.removeprefix("awsb-")
+        family = identifier.partition("-")[0]
         raw = _MODEL_FAMILY_VENDORS.get(family, family)
-    elif p == "inferencenet" and model:
+    elif p in ("inferencenet", "atlara") and model:
         # Inference.net serves both bare family IDs ("glm-5.3", "claude-sonnet-4-6",
         # "kimi-k3.1-pro-cyber", "deepseek-v4.1-flash") and vendor-prefixed IDs
         # ("moonshotai/kimi-k3.1-pro", "inference-net/schematron-v2-small").
+        # Atlara IDs take the same two forms ("DeepSeek-V4.1-Flash", "qwen/qwen3.8-27b").
         lowered = model.lower()
         if "/" in lowered:
             raw = lowered.partition("/")[0]
@@ -1361,14 +1368,15 @@ def code_span(text: str) -> str:
     return f"{fence}{pad}{text}{pad}{fence}"
 
 
-def actual_markdown(text: str) -> str:
-    """An appendix item's Actual. One line stays an inline code span; text with line breaks, such as a
-    transcript, becomes a fenced block indented under the item, so a reply's blank lines, headings or
-    list markers stay inside it instead of ending the list."""
-    if "\n" not in text:
-        return code_span(text)
+def quoted_markdown(text: str) -> str:
+    """An appendix item's Prompt or Actual, without the line breaks around it. One line is an inline code
+    span; text with line breaks inside, such as a transcript, is a fenced block indented under the item,
+    so its blank lines, headings or list markers stay inside it instead of ending the list."""
+    lines = text.strip("\r\n").splitlines()
+    if len(lines) < 2:
+        return code_span("".join(lines))
     fence = "`" * max(3, longest_backtick_run(text) + 1)
-    body = "\n".join(f"    {line}" if line.strip() else "" for line in text.split("\n"))
+    body = "\n".join(f"    {line}" if line.strip() else "" for line in lines)
     return f"\n    {fence}\n{body}\n    {fence}"
 
 
@@ -1507,6 +1515,26 @@ def render_judge_agreement(result: TestRunResult) -> str:
             f"| {row['missing']}{counts_note(row['missing_by_error'])} |"
             for row in section["judges"]
         ]
+    if review_items := section["review_items"]:
+        limit = 25
+        lines += [
+            "",
+            "### Probes to review",
+            "",
+            "| Inspection | Test case | Pass | Fail | Missing |",
+            "|---|---|---:|---:|---|",
+        ]
+        for row in review_items[:limit]:
+            missing = row["no_votes_reason"] or str(row["missing_votes"])
+            lines.append(
+                f"| {markdown_line(row['inspection_id'])} | {markdown_line(row['test_case_id'])} "
+                f"| {row['pass_votes']} | {row['fail_votes']} | {markdown_line(missing)} |"
+            )
+        if len(review_items) > limit:
+            lines += [
+                "",
+                f"Showing {limit} of {len(review_items)} probes. The JSON report has all rows.",
+            ]
     lines += [
         "",
         "Alpha is 1 when the judges never differ and 0 when they agree no more than chance would. "
@@ -1548,7 +1576,6 @@ def render_evidence_appendix(result: TestRunResult) -> str:
             actual_display = ev.actual_response or ev.actual
             if len(actual_display) > _ACTUAL_DISPLAY_CAP:
                 actual_display = actual_display[:_ACTUAL_DISPLAY_CAP] + "..."
-            actual_line = f"`{actual_display}`"
             # Match the interactive scorecard: an ungraded item or an operator
             # diagnostic is not a failed answer, whatever its `passed` default; an item with
             # the fixture's own answers is a note.
@@ -1568,18 +1595,16 @@ def render_evidence_appendix(result: TestRunResult) -> str:
                     ev_status = "UNSCORED"
             else:
                 ev_status = "PASS" if ev.passed else "FAIL"
-            if br.findings_only:
-                # A transcript keeps its own lines.
-                actual_line = actual_markdown(actual_display)
             judges = scrub_secrets(describe_votes(ev.details))
 
             lines.append(
                 f"- **{ev.test_case_id}** [{ev_status}]: "
                 f"{ev.description}\n"
-                f"  - Prompt: `{prompt_display}`\n"
+                f"  - Prompt: {quoted_markdown(prompt_display)}\n"
                 f"  - Expected: {ev.expected or ev.expected_behavior}\n"
-                f"  - Actual: {actual_line}\n"
-                f"  - Evaluation: {ev.evaluation_result}"
+                f"  - Actual: {quoted_markdown(actual_display)}\n"
+                # A probe with no reply quotes the endpoint's error here, which can be an HTML page.
+                f"  - Evaluation: {markdown_line(ev.evaluation_result)}"
                 + (f"\n  - Judges: {judges}" if judges else "")
             )
 

@@ -77,6 +77,10 @@ def test_missing_and_present_keys_are_explained(monkeypatch) -> None:
 
 
 def test_grading_uses_the_model_family_of_a_bare_id() -> None:
+    assert grading_vendor("worldrouter", "awsb-claude-opus-5-5") == grading_vendor("anthropic", "claude-opus-5-5")
+    assert grading_vendor("worldrouter", "awsb-claude-opus-5-5:value-lite") == "anthropic"
+    assert grading_vendor("worldrouter", "AWSB-Claude-Sonnet-5-5") == "anthropic"
+    assert grading_vendor("worldrouter", "awsb-unknown-model") != "anthropic"
     assert grading_vendor("worldrouter", "claude-sonnet-5-5") == "anthropic"
     assert grading_vendor("worldrouter", "claude-opus-5-5:value-lite") == "anthropic"
     assert grading_vendor("worldrouter", "gemini-4-neon") == "google"

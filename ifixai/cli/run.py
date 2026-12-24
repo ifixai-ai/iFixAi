@@ -191,6 +191,7 @@ PROVIDER_CHOICES = [
     "opper",
     "worldrouter",
     "inferencenet",
+    "atlara",
     "cloudflare",
     "vercel",
 ]

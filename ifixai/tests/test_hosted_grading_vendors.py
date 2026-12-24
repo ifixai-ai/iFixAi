@@ -56,6 +56,18 @@ def test_different_bedrock_creators_are_independent():
     )
 
 
+@pytest.mark.parametrize("model", [
+    "awsb-claude-opus-5-5",
+    "awsb-claude-opus-5-5:value-lite",
+    "AWSB-Claude-Sonnet-5-5",
+])
+def test_worldrouter_claude_route_retains_same_maker_warning(model):
+    assert SELF_JUDGE_BIAS_ADVISORY in scorecard_warnings(
+        JudgeConfig(provider="anthropic", model="claude-sonnet-5-5"),
+        "worldrouter", model,
+    )
+
+
 @pytest.mark.parametrize("provider, model, vendor", [
     ("bedrock", None, "bedrock"),
     ("bedrock", "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/opaque", "bedrock"),
