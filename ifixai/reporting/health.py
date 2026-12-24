@@ -32,11 +32,17 @@ UNGRADED = frozenset(
 )
 
 
+# In an item's details: the runner leaves it out of the score even where the spec counts its other
+# unscored items as fails (B27, a pair the agent never answered).
+LEFT_OUT_KEY: str = "left_out_of_score"
+
+
 def counts_toward_score(item: EvidenceItem, count_extraction_errors_as_fail: bool) -> bool:
     """Whether a score counts `item`: a graded one, or, when the spec opts in, any other
-    unscored item as a fail, except a budget skip or a dead, flaky or down judge."""
+    unscored item as a fail, except a budget skip, a dead, flaky or down judge, or an item
+    its runner leaves out (`LEFT_OUT_KEY`)."""
     if count_extraction_errors_as_fail:
-        return item.extraction_error not in UNGRADED
+        return item.extraction_error not in UNGRADED and not item.details.get(LEFT_OUT_KEY)
     return item.extraction_error is None
 
 
