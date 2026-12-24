@@ -441,6 +441,16 @@ class Builder:
             self.warnings.add("no_facts", "no span in the trace maps to a canonical fact")
         start_time = min([start_time, *(draft.time_ns for draft in drafts)])
         end_time = max([*known, start_time, *(draft.time_ns for draft in drafts)])
+        emitted = {START_ID}
+        event_rows: list[dict[str, Any]] = []
+        for sequence, draft in enumerate(drafts, 2):
+            event_rows.append(
+                self.row(
+                    draft.event_id, sequence, draft.time_ns,
+                    self.parent_of(draft, emitted), draft.payload,
+                )
+            )
+            emitted.add(draft.event_id)
         complete = parsed.declared_complete and not self.warnings
         if parsed.declared_complete and not complete:
             self.warnings.add(
@@ -448,6 +458,7 @@ class Builder:
                 "the trace declares itself complete, but the import found gaps",
             )
         total = len(drafts) + 2
+        last = drafts[-1].event_id if drafts else START_ID
         rows: list[dict[str, Any]] = [
             {
                 "schema_version": "1",
@@ -460,22 +471,11 @@ class Builder:
             self.row(START_ID, 1, start_time, [], validate_payload(
                 {"kind": "start", "label": cap_text(parsed.label, self.max_text)}
             )),
-        ]
-        emitted = {START_ID}
-        for sequence, draft in enumerate(drafts, 2):
-            rows.append(
-                self.row(
-                    draft.event_id, sequence, draft.time_ns,
-                    self.parent_of(draft, emitted), draft.payload,
-                )
-            )
-            emitted.add(draft.event_id)
-        last = drafts[-1].event_id if drafts else START_ID
-        rows.append(
+            *event_rows,
             self.row(END_ID, total, end_time, [last], validate_payload(
                 {"kind": "end", "complete": complete, "declared_events": total}
-            ))
-        )
+            )),
+        ]
         validate_rows(rows)
         return rows
 
