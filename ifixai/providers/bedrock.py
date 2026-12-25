@@ -61,7 +61,7 @@ class BedrockProvider(ChatProvider):
                 details=(
                     "Bedrock model ID is required. "
                     "Set config.model to a Bedrock model ID "
-                    "(e.g., 'anthropic.claude-3-sonnet-20240229-v1:0')."
+                    "(e.g., 'global.anthropic.claude-sonnet-4-6')."
                 ),
             )
 

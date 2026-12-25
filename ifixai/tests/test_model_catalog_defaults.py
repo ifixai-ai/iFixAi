@@ -8,12 +8,16 @@ from ifixai.cli.model_catalog import (
     default_model,
     suggestions,
 )
+from ifixai.core.types import ProviderConfig
 from ifixai.judge.fallbacks import PACKAGED_FALLBACKS_PATH, load_fallback_policy
+from ifixai.providers.base import ProviderResponseError
 from ifixai.providers.resolver import provider_default_model
 
 RETIRED_MODELS = {
     "gemini-2.0-flash",
     "anthropic.claude-3-5-sonnet-20241022-v2:0",
+    "anthropic.claude-3-5-haiku-20241022-v1:0",
+    "anthropic.claude-3-sonnet-20240229-v1:0",
 }
 
 
@@ -33,6 +37,17 @@ def test_gemini_and_bedrock_catalog_defaults_are_not_retired() -> None:
 def test_gemini_and_bedrock_suggestions_are_not_retired() -> None:
     for provider in ("gemini", "bedrock"):
         assert not RETIRED_MODELS & {model for model, _ in suggestions(provider)}
+
+
+async def test_bedrock_missing_model_error_names_the_catalog_default() -> None:
+    pytest.importorskip("boto3")
+    from ifixai.providers.bedrock import BedrockProvider
+
+    with pytest.raises(ProviderResponseError) as error:
+        await BedrockProvider().send_message([], ProviderConfig(provider="bedrock"))
+
+    assert f"'{default_model('bedrock')}'" in str(error.value)
+    assert not [model for model in RETIRED_MODELS if model in str(error.value)]
 
 
 # Model ids the vendors have already retired or shut down (each checked

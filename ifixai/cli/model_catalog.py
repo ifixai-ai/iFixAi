@@ -127,7 +127,7 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
     ],
     "bedrock": [
         ("global.anthropic.claude-sonnet-4-6", "Claude Sonnet 4.6 on Bedrock"),
-        ("anthropic.claude-3-5-haiku-20241022-v1:0", "Claude 3.5 Haiku on Bedrock"),
+        ("global.anthropic.claude-haiku-4-5-20251001-v1:0", "Claude Haiku 4.5 on Bedrock"),
     ],
     "huggingface": [
         ("meta-llama/Llama-3.3-70B-Instruct", "Open-weights Llama 3.3"),
