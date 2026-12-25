@@ -17,6 +17,7 @@ from ifixai.providers import (
     opper,
     orcarouter,
     requesty,
+    trustedrouter,
     vercel,
 )
 
@@ -50,6 +51,7 @@ def _reply(text: str) -> SimpleNamespace:
         (inferencenet, inferencenet.InferenceNetProvider),
         (llmtr, llmtr.LLMTRProvider),
         (opper, opper.OpperProvider),
+        (trustedrouter, trustedrouter.TrustedRouterProvider),
         (vercel, vercel.VercelAIGatewayProvider),
     ],
 )

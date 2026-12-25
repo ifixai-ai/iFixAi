@@ -22,6 +22,7 @@ ADAPTERS = [
     ("opper", "OpperProvider", "openai"),
     ("inferencenet", "InferenceNetProvider", "openai"),
     ("atlara", "AtlaraProvider", "openai"),
+    ("trustedrouter", "TrustedRouterProvider", "openai"),
     ("cloudflare", "CloudflareAIGatewayProvider", "openai"),
     ("vercel", "VercelAIGatewayProvider", "openai"),
     ("anthropic", "AnthropicProvider", "anthropic"),
