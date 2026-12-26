@@ -111,6 +111,7 @@ from ifixai.judge.preflight import (
 from ifixai.providers.base import ChatProvider
 from ifixai.providers.http import EXTRA_HEADERS_ENV_VAR
 from ifixai.providers.resolver import (
+    LOCAL_PROVIDERS,
     credential_env_vars,
     governed_class,
     provider_type,
@@ -191,6 +192,7 @@ PROVIDER_CHOICES = [
     "opper",
     "inferencenet",
     "atlara",
+    "dory2metal",
     "cloudflare",
     "vercel",
 ]
@@ -438,11 +440,15 @@ def describe_default_selection(selected_count: int) -> str:
 
 
 def _billed_judges(provider: str, eval_mode: str, judge_providers: Sequence[str]) -> list[str]:
-    """The judges whose calls someone pays for: every one but the offline mock."""
+    """The judges whose calls someone pays for: every one but the offline mock and local models."""
     if eval_mode == "deterministic":
         return []
     judges = [provider] if eval_mode == "self" else list(judge_providers)
-    return [judge for judge in dict.fromkeys(name.lower() for name in judges) if judge != "mock"]
+    return [judge for judge in dict.fromkeys(name.lower() for name in judges) if not _runs_free(judge)]
+
+
+def _runs_free(provider: str) -> bool:
+    return provider == "mock" or provider in LOCAL_PROVIDERS
 
 
 def describe_cost(provider: str, eval_mode: str, judge_providers: Sequence[str]) -> str:
@@ -452,6 +458,8 @@ def describe_cost(provider: str, eval_mode: str, judge_providers: Sequence[str])
     billed = _billed_judges(provider, eval_mode, judge_providers)
     if provider == "mock" and not billed:
         return "nothing: the mock agent and its judge run offline, so no call is billed."
+    if _runs_free(provider) and not billed:
+        return f"nothing: {provider} runs on this machine, so no call is billed."
     agent_payer = (
         "your agent's own infrastructure" if provider in _REAL_AGENT_PROVIDERS else f"the {provider} key's account"
     )
@@ -460,7 +468,7 @@ def describe_cost(provider: str, eval_mode: str, judge_providers: Sequence[str])
     else:
         account = "keys' accounts" if len(billed) > 1 else "key's account"
         parts = [f"the judge calls bill the {' and '.join(billed)} {account}"] if billed else []
-        parts.append("the mock agent is free" if provider == "mock" else f"the probes bill {agent_payer}")
+        parts.append(f"the {provider} agent is free" if _runs_free(provider) else f"the probes bill {agent_payer}")
     sentence = "; ".join(parts)
     return f"not priced here (iFixAi has no price list). {sentence[0].upper()}{sentence[1:]}."
 
@@ -1304,10 +1312,10 @@ def run(
     # provider is guaranteed non-None here (the interactive block above sets it when
     # it was not passed as a flag), so the env lookup always has a real provider.
     if api_key is None and (
-        provider.lower() == "mock"
+        _runs_free(provider.lower())
         or (provider.lower() == "http" and auth_method.lower() == "none")
     ):
-        # Offline mock and explicitly unauthenticated agents need no secret.
+        # Offline mock, local models and explicitly unauthenticated agents need no secret.
         api_key = ""
     if api_key is None:
         api_key = _lookup_env_api_key(provider)
@@ -1376,7 +1384,7 @@ def run(
         if is_default_selection:
             click.echo(f"  {describe_default_selection(len(test))}")
         click.echo()
-        if provider.lower() != "mock" or _billed_judges(provider, eval_mode, judge_provider):
+        if not _runs_free(provider.lower()) or _billed_judges(provider, eval_mode, judge_provider):
             click.echo(
                 "Estimates are conservative averages; real cost depends on inspection length, "
                 "model token pricing, and rate-limit behavior."
@@ -2284,8 +2292,8 @@ def gather_interactive_config() -> InteractiveConfig:
         type=click.Choice(PROVIDER_CHOICES, case_sensitive=False),
     )
 
-    # The mock agent runs offline and takes no key.
-    api_key = "" if provider.lower() == "mock" else click.prompt(f"API key for {provider}", hide_input=True)
+    # The mock agent and a local model take no key.
+    api_key = "" if _runs_free(provider.lower()) else click.prompt(f"API key for {provider}", hide_input=True)
 
     endpoint = None
     if click.confirm("Custom endpoint?", default=False):

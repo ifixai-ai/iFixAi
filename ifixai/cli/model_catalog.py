@@ -31,6 +31,7 @@ DEFAULT_MODEL: dict[str, str] = {
     "opper": "gpt-4o-mini",
     "inferencenet": "glm-5.3",
     "atlara": "DeepSeek-V4.1-Flash",
+    "dory2metal": "dory2-4b",
     "cloudflare": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "vercel": "openai/gpt-6-luna",
     "openai": "gpt-6-luna",
@@ -98,6 +99,11 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
         ("qwen/qwen3.8-27b", "Qwen 3.8 27B: open model, low cost"),
         ("claude-haiku-5.5", "Anthropic Claude Haiku 5.5: fast and inexpensive"),
         ("gpt-sol-6.2", "OpenAI GPT Sol 6.2: strong general reasoning"),
+    ],
+    "dory2metal": [
+        ("dory2-4b", "NVIDIA Dory2.0-4B, four passes per token: the most careful"),
+        ("dory2-4b-k2", "NVIDIA Dory2.0-4B, two passes per token"),
+        ("dory2-4b-k1", "NVIDIA Dory2.0-4B, one pass per token: the fastest"),
     ],
     "cloudflare": [
         ("workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "Meta Llama 3.3 70B on Workers AI — free plan covers about one small inspection a day"),

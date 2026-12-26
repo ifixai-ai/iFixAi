@@ -38,6 +38,7 @@ VENDOR_IDENTITIES: dict[str, tuple[str, str]] = {
     "moonshotai": ("Moonshot AI", "Kimi"),
     "moonshot": ("Moonshot AI", "Kimi"),
     "minimax": ("MiniMax", "MiniMax"),
+    "nvidia": ("NVIDIA", "Nemotron"),
 }
 
 
