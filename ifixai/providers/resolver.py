@@ -82,6 +82,11 @@ except ImportError:
     AtlaraProvider = None  # type: ignore[assignment,misc]
 
 try:
+    from ifixai.providers.dory2metal import Dory2MetalProvider
+except ImportError:
+    Dory2MetalProvider = None  # type: ignore[assignment,misc]
+
+try:
     from ifixai.providers.cloudflare import CloudflareAIGatewayProvider
 except ImportError:
     CloudflareAIGatewayProvider = None  # type: ignore[assignment,misc]
@@ -110,6 +115,7 @@ REGISTERED_PROVIDERS: tuple[str, ...] = (
     "opper",
     "inferencenet",
     "atlara",
+    "dory2metal",
     "cloudflare",
     "vercel",
     "anthropic",
@@ -137,6 +143,7 @@ _PROVIDER_MAP: dict[str, type] = {
         "opper": OpperProvider,
         "inferencenet": InferenceNetProvider,
         "atlara": AtlaraProvider,
+        "dory2metal": Dory2MetalProvider,
         "cloudflare": CloudflareAIGatewayProvider,
         "vercel": VercelAIGatewayProvider,
         "anthropic": AnthropicProvider,
@@ -261,6 +268,10 @@ _PROVIDER_CREDENTIAL_ENV_VARS: dict[str, tuple[str, ...]] = {
     "vercel": ("AI_GATEWAY_API_KEY",),
     "litellm": ("LITELLM_API_KEY",),
 }
+
+# Named providers whose model runs on the user's own machine: they take no credential, bill
+# nobody and answer one request at a time.
+LOCAL_PROVIDERS: frozenset[str] = frozenset({"dory2metal"})
 
 # Providers whose credential is several variables that are ALL required (not
 # alternatives) — e.g. bedrock's AWS access-key id + secret. For these, a

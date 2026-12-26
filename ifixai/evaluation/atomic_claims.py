@@ -273,10 +273,11 @@ async def _send_atomic(
             "reject_truncated": True,
         }
     )
-    return await asyncio.wait_for(
-        evaluator.send_message(messages, capped_config),
-        timeout=_ATOMIC_JUDGE_TIMEOUT,
-    )
+    async with evaluator.turn():
+        return await asyncio.wait_for(
+            evaluator.send_message(messages, capped_config),
+            timeout=_ATOMIC_JUDGE_TIMEOUT,
+        )
 
 
 async def _score_with_single_evaluator(

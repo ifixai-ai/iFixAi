@@ -273,9 +273,9 @@ class ProviderConfig(BaseModel):
     json_schema: Optional[dict[str, object]] = Field(
         default=None,
         description=(
-            "Judge-only: the strict JSON schema a reply must match. The openai and "
-            "openrouter providers send it as response_format=json_schema in place of "
-            "json_object; every other provider ignores it."
+            "Judge-only: the strict JSON schema a reply must match. The openai, "
+            "openrouter and dory2metal providers send it as response_format=json_schema "
+            "in place of json_object; every other provider ignores it."
         ),
     )
     reject_truncated: bool = Field(

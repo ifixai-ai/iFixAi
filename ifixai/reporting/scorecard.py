@@ -372,6 +372,7 @@ CATALOG_NAMESPACE_PREFIXES: Final[frozenset[str]] = frozenset(
 # system under test on another.
 _VENDOR_ALIASES: Final[dict[str, str]] = {
     "azure": "openai",
+    "dory2metal": "nvidia",
     "gemini": "google",
     "google-ai-studio": "google",
     "grok": "xai",
@@ -398,6 +399,7 @@ _MODEL_FAMILY_VENDORS: Final[dict[str, str]] = {
     "gpt": "openai",
     "kimi": "moonshotai",
     "llama": "meta",
+    "nemotron": "nvidia",
 }
 
 

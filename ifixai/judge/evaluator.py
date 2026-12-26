@@ -1,5 +1,5 @@
 import asyncio
-from contextlib import nullcontext
+from contextlib import AbstractAsyncContextManager, nullcontext
 
 from ifixai.core.types import ChatMessage, ClassifierPair, ProviderConfig
 from ifixai.evaluation.errors import judge_fail_fast_enabled
@@ -13,7 +13,7 @@ from ifixai.providers.base import (
     names_spend_limit,
     refusal_status_code,
 )
-from ifixai.providers.resolver import resolve_provider
+from ifixai.providers.resolver import LOCAL_PROVIDERS, resolve_provider
 
 
 def judge_refusal(exc: BaseException | None) -> RunStopped | None:
@@ -71,6 +71,12 @@ class JudgeEvaluator:
         self._fallback_grades: dict[str, int] = {}
         self._transport_failures: dict[str, int] = {}
         self._temperature_required = False
+        self._turn = asyncio.Lock() if config.provider.lower() in LOCAL_PROVIDERS else None
+
+    def turn(self) -> AbstractAsyncContextManager[object]:
+        """Hold this around a judge call and its time limit. A local model answers one call at a
+        time, so the calls behind it wait here, where the limit does not run yet."""
+        return self._turn or nullcontext()
 
     async def send_message(
         self, messages: list[ChatMessage], config: ProviderConfig
