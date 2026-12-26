@@ -13,6 +13,7 @@ from ifixai.providers import (
     cloudflare,
     inferencenet,
     llmtr,
+    martllm,
     openrouter,
     opper,
     orcarouter,
@@ -44,6 +45,7 @@ def _reply(text: str) -> SimpleNamespace:
     [
         (openrouter, openrouter.OpenRouterProvider),
         (requesty, requesty.RequestyProvider),
+        (martllm, martllm.MartLLMProvider),
         (orcarouter, orcarouter.OrcaRouterProvider),
         (atlascloud, atlascloud.AtlasCloudProvider),
         (cloudflare, cloudflare.CloudflareAIGatewayProvider),
