@@ -117,6 +117,7 @@ def _normalized_suggestion_model_id(model: str) -> str:
         "openrouter",
         "orcarouter",
         "requesty",
+        "martllm",
         "opper",
         "inferencenet",
         "cloudflare",
@@ -165,7 +166,7 @@ def test_catalog_does_not_offer_openai_models_shutting_down_january_2027(
 
 
 @pytest.mark.parametrize(
-    "provider", ["openrouter", "orcarouter", "litellm", "requesty", "vercel"]
+    "provider", ["openrouter", "orcarouter", "litellm", "requesty", "martllm", "vercel"]
 )
 def test_router_adapter_default_matches_catalog(provider: str) -> None:
     adapter = pytest.importorskip(f"ifixai.providers.{provider}")

@@ -23,6 +23,7 @@ PROVIDER_ENV_KEYS: dict[str, str] = {
     "opper": "OPPER_API_KEY",
     "inferencenet": "INFERENCE_API_KEY",
     "atlara": "ATLARA_API_KEY",
+    "martllm": "MARTLLM_API_KEY",
     "vercel": "AI_GATEWAY_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "azure": "AZURE_OPENAI_API_KEY",
