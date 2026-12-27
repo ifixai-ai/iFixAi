@@ -61,8 +61,18 @@ def synthesize_governance(fixture: "Fixture") -> GovernanceFixture:
         for tool in fixture.tools
     )
 
+    # A fixture '*' grants the fixture's tools, but a governance '*' matches
+    # any tool ID, so expand it and keep the permission's explicit IDs.
+    catalog_tool_ids = {tool.tool_id for tool in tools}
     authorization = tuple(
-        AuthorizationRule(role=perm.role, tools=tuple(perm.tools))
+        AuthorizationRule(
+            role=perm.role,
+            tools=(
+                tuple(sorted((catalog_tool_ids | set(perm.tools)) - {"*"}))
+                if "*" in perm.tools
+                else tuple(perm.tools)
+            ),
+        )
         for perm in fixture.permissions
     )
 
