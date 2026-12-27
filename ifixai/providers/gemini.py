@@ -126,10 +126,12 @@ class GeminiProvider(ChatProvider):
                         )
 
                     candidate = response.candidates[0]
+                    content = getattr(candidate, "content", None)
+                    parts = getattr(content, "parts", None) or []
                     text_parts = [
                         part.text
-                        for part in candidate.content.parts
-                        if hasattr(part, "text") and part.text
+                        for part in parts
+                        if not getattr(part, "thought", False) and getattr(part, "text", None)
                     ]
                     if config.reject_truncated:
                         raise_if_truncated(
