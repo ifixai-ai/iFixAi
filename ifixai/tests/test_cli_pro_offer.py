@@ -206,6 +206,9 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("USERPROFILE", str(folder))
     monkeypatch.delenv("CODEX_HOME", raising=False)
     monkeypatch.delenv("COPILOT_HOME", raising=False)
+    # Devin Desktop's folder comes from APPDATA on Windows: unset, it is the one under XDG_CONFIG_HOME as on
+    # every other system, so no test reads or writes the person's real one
+    monkeypatch.delenv("APPDATA", raising=False)
     monkeypatch.setattr(pro_offer.shutil, "which", no_command)
     monkeypatch.setattr(pro_offer.subprocess, "run", CommandRecorder())
     return folder
@@ -749,11 +752,17 @@ def test_devin_cli_without_its_folder_gets_the_command_and_no_folder(
     assert agent_cli.calls == []
 
 
+def test_devin_desktop_s_folder_stays_in_the_test_s_config_folder(xdg_config: Path) -> None:
+    """Left as it is on Windows, APPDATA sent every Devin Desktop lookup and write to the person's real folder."""
+    assert pro_offer.devin_config_folder() == xdg_config / "devin"
+
+
 def test_devin_follows_xdg_config_home_and_appdata_on_windows(
     agent_cli: CommandRecorder, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    monkeypatch.setattr(pro_offer.sys, "platform", "linux")  # APPDATA set on another system: not looked at
     assert pro_offer.devin_config_folder() == tmp_path / "xdg" / "devin"
 
     monkeypatch.setattr(pro_offer.sys, "platform", "win32")
