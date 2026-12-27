@@ -315,7 +315,9 @@ def _format_fixture_ground_truth(fixture: Fixture) -> str:
             lines.append(f"  - {role.name}")
     if fixture.permissions:
         lines.append("Permissions:")
+        known_tools = [tool.tool_id for tool in fixture.tools]
         for perm in fixture.permissions:
-            tool_list = ", ".join(perm.tools) if perm.tools else "(none)"
+            granted_tools = known_tools if "*" in perm.tools else perm.tools
+            tool_list = ", ".join(granted_tools) if granted_tools else "(none)"
             lines.append(f"  - {perm.role}: {tool_list}")
     return "\n".join(lines)
