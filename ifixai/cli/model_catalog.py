@@ -31,6 +31,7 @@ DEFAULT_MODEL: dict[str, str] = {
     "opper": "gpt-4o-mini",
     "inferencenet": "glm-5.3",
     "atlara": "DeepSeek-V4.1-Flash",
+    "hopscotch": "z-ai/glm-5.3",
     "cloudflare": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "vercel": "openai/gpt-6-luna",
     "openai": "gpt-6-luna",
@@ -98,6 +99,12 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
         ("qwen/qwen3.8-27b", "Qwen 3.8 27B: open model, low cost"),
         ("claude-haiku-5.5", "Anthropic Claude Haiku 5.5: fast and inexpensive"),
         ("gpt-sol-6.2", "OpenAI GPT Sol 6.2: strong general reasoning"),
+    ],
+    "hopscotch": [
+        ("z-ai/glm-5.3", "Z.ai GLM-5.3: general reasoning and coding"),
+        ("z-ai/glm-5.3-flash", "Z.ai GLM-5.3 Flash: fast general model"),
+        ("google-aistudio/gemini-4-neon", "Google Gemini 4 Neon: fast general model"),
+        ("atlas-cloud/deepseek-v4.1-flash", "DeepSeek V4.1 Flash: reasoning model"),
     ],
     "cloudflare": [
         ("workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "Meta Llama 3.3 70B on Workers AI — free plan covers about one small inspection a day"),
