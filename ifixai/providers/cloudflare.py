@@ -29,6 +29,7 @@ from ifixai.providers.base import (
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
+    accepts_openai_temperature,
     create_chat_completion_json_fallback,
     openai_http_client,
     raise_for_http_status,
@@ -177,6 +178,14 @@ class CloudflareAIGatewayProvider(ChatProvider):
     async def aclose(self) -> None:
         await close_cached_clients(self.clients)
 
+    def accepts_temperature(self, model: str | None, endpoint: str | None) -> bool:
+        try:
+            base_url = resolve_base_url(endpoint, os.environ)
+        except ProviderAuthError:
+            # No account in the environment, so no request was sent to learn from.
+            return True
+        return accepts_openai_temperature(base_url, model or DEFAULT_MODEL)
+
     async def send_message(
         self,
         messages: list[ChatMessage],
@@ -185,9 +194,12 @@ class CloudflareAIGatewayProvider(ChatProvider):
         connection = resolve_connection(config, os.environ)
         endpoint = connection["base_url"]
         client = await self.get_client(connection)
+        request = build_chat_request(messages, config)
         try:
             response = await create_chat_completion_json_fallback(
-                client, **build_chat_request(messages, config)
+                client,
+                temperature_scope=(endpoint, request["model"], config.role),
+                **request,
             )
         except openai.APIError as exc:
             raise_for_sdk_error(endpoint, exc)
@@ -202,13 +214,18 @@ def resolve_connection(
     The account and the gateway come from the environment because a judge is
     configured with a provider and a model only: it has no endpoint to carry them.
     """
-    base_url = (config.endpoint or "").strip() or build_gateway_url(environ)
+    base_url = resolve_base_url(config.endpoint, environ)
     return GatewayConnection(
         api_key=require_api_token(config.api_key, base_url),
         base_url=base_url,
         timeout=float(config.timeout),
         max_retries=config.max_retries,
     )
+
+
+def resolve_base_url(endpoint: str | None, environ: Mapping[str, str]) -> str:
+    """Return the configured endpoint, or the environment's gateway when it is blank."""
+    return (endpoint or "").strip() or build_gateway_url(environ)
 
 
 def build_gateway_url(environ: Mapping[str, str]) -> str:

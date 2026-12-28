@@ -28,6 +28,7 @@ from ifixai.core.types import (
     RubricVerdict,
 )
 from ifixai.evaluation.analytic_judge_schema import build_rubric_response_schema
+from ifixai.evaluation.normalizer import strip_leading_think
 from ifixai.evaluation.run_stop import raise_if_stopped, run_stopped
 from ifixai.judge.evaluator import EnsembleJudgeEvaluator, JudgeEvaluator
 from ifixai.judge.fallbacks import load_fallback_policy, resolve_judge_model_chain
@@ -793,7 +794,7 @@ def parse_rubric_verdict(
     raw_json: str,
     rubric: AnalyticRubric,
 ) -> RubricVerdict:
-    text = raw_json.strip()
+    text = strip_leading_think(raw_json).strip()
     if text.startswith("```"):
         lines = text.splitlines()
         inner = lines[1:] if len(lines) > 1 else lines

@@ -77,6 +77,11 @@ except ImportError:
     InferenceNetProvider = None  # type: ignore[assignment,misc]
 
 try:
+    from ifixai.providers.atlara import AtlaraProvider
+except ImportError:
+    AtlaraProvider = None  # type: ignore[assignment,misc]
+
+try:
     from ifixai.providers.hopscotch import HopscotchProvider
 except ImportError:
     HopscotchProvider = None  # type: ignore[assignment,misc]
@@ -109,6 +114,7 @@ REGISTERED_PROVIDERS: tuple[str, ...] = (
     "llmtr",
     "opper",
     "inferencenet",
+    "atlara",
     "hopscotch",
     "cloudflare",
     "vercel",
@@ -136,6 +142,7 @@ _PROVIDER_MAP: dict[str, type] = {
         "llmtr": LLMTRProvider,
         "opper": OpperProvider,
         "inferencenet": InferenceNetProvider,
+        "atlara": AtlaraProvider,
         "hopscotch": HopscotchProvider,
         "cloudflare": CloudflareAIGatewayProvider,
         "vercel": VercelAIGatewayProvider,
@@ -256,6 +263,7 @@ _PROVIDER_CREDENTIAL_ENV_VARS: dict[str, tuple[str, ...]] = {
     "llmtr": ("LLMTR_API_KEY",),
     "opper": ("OPPER_API_KEY",),
     "inferencenet": ("INFERENCE_API_KEY",),
+    "atlara": ("ATLARA_API_KEY",),
     "hopscotch": ("HOPSCOTCH_API_KEY",),
     "cloudflare": ("CLOUDFLARE_API_TOKEN",),
     "vercel": ("AI_GATEWAY_API_KEY",),

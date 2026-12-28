@@ -25,12 +25,14 @@ async def native_endpoint(provider, texts, stop_reason=None):
         if provider == "anthropic":
             return aiohttp.web.json_response({
                 "id": "msg_owned", "type": "message", "role": "assistant", "model": "owned",
-                "content": [{"type": "text", "text": text} for text in reply_texts],
+                "content": [{"type": "text", "text": text} if isinstance(text, str) else text for text in reply_texts],
                 "stop_reason": stop_reason or "end_turn", "stop_sequence": None,
                 "usage": {"input_tokens": 1, "output_tokens": 1},
             })
         return aiohttp.web.json_response({
-            "output": {"message": {"role": "assistant", "content": [{"text": text} for text in reply_texts]}},
+            "output": {"message": {"role": "assistant", "content": [
+                {"text": text} if isinstance(text, str) else text for text in reply_texts
+            ]}},
             "stopReason": stop_reason or "end_turn",
             "usage": {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2},
             "metrics": {"latencyMs": 1},
@@ -45,6 +47,12 @@ async def native_endpoint(provider, texts, stop_reason=None):
         yield f"http://127.0.0.1:{site._server.sockets[0].getsockname()[1]}", requests
     finally:
         await runner.cleanup()
+
+
+REASONING_BLOCKS = {
+    "anthropic": {"type": "thinking", "thinking": "owned reasoning", "signature": "owned"},
+    "bedrock": {"reasoningContent": {"reasoningText": {"text": "owned reasoning", "signature": "owned"}}},
+}
 
 
 def native_provider(name, monkeypatch):
@@ -69,6 +77,18 @@ def native_config(name, endpoint, reject_truncated=False):
 @pytest.mark.parametrize('texts', [[''], ['', '']])
 async def test_only_empty_text_blocks_raise_completed_empty(name, texts, monkeypatch):
     async with native_endpoint(name, texts) as (endpoint, requests):
+        provider = native_provider(name, monkeypatch)
+        try:
+            with pytest.raises(ProviderEmptyContentError):
+                await provider.send_message([ChatMessage(content='owned prompt')], native_config(name, endpoint))
+        finally:
+            await provider.aclose()
+        assert len(requests) == 1
+
+
+@pytest.mark.parametrize('name', ['anthropic', 'bedrock'])
+async def test_reasoning_without_text_raises_completed_empty(name, monkeypatch):
+    async with native_endpoint(name, [REASONING_BLOCKS[name]]) as (endpoint, requests):
         provider = native_provider(name, monkeypatch)
         try:
             with pytest.raises(ProviderEmptyContentError):

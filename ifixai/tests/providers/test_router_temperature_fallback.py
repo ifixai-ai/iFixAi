@@ -8,7 +8,17 @@ import pytest
 from openai import _base_client
 
 from ifixai.core.types import ChatMessage, ProviderConfig
-from ifixai.providers import openrouter, orcarouter, requesty
+from ifixai.providers import (
+    atlascloud,
+    cloudflare,
+    inferencenet,
+    llmtr,
+    openrouter,
+    opper,
+    orcarouter,
+    requesty,
+    vercel,
+)
 
 # openai 3.x builds its errors from httpx2 objects, earlier releases from httpx.
 _http = getattr(_base_client, "httpx2", None) or _base_client.httpx
@@ -35,6 +45,12 @@ def _reply(text: str) -> SimpleNamespace:
         (openrouter, openrouter.OpenRouterProvider),
         (requesty, requesty.RequestyProvider),
         (orcarouter, orcarouter.OrcaRouterProvider),
+        (atlascloud, atlascloud.AtlasCloudProvider),
+        (cloudflare, cloudflare.CloudflareAIGatewayProvider),
+        (inferencenet, inferencenet.InferenceNetProvider),
+        (llmtr, llmtr.LLMTRProvider),
+        (opper, opper.OpperProvider),
+        (vercel, vercel.VercelAIGatewayProvider),
     ],
 )
 async def test_default_model_rejecting_temperature_is_retried_without_it(
@@ -77,3 +93,40 @@ async def test_default_model_rejecting_temperature_is_retried_without_it(
     assert await provider.send_message(messages, config) == "again"
     assert "temperature" not in create.call_args.kwargs
     assert create.await_count == 3
+
+
+async def test_cloudflare_learns_temperature_support_for_the_gateway_in_the_environment(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(cloudflare.ACCOUNT_ID_ENV_VAR, "0123456789abcdef" * 2)
+    monkeypatch.setenv(cloudflare.GATEWAY_ID_ENV_VAR, "temperature-test")
+    create = AsyncMock(
+        side_effect=[
+            _bad_request("Unsupported value: 'temperature' does not support 0.0."),
+            _reply("ok"),
+        ]
+    )
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    provider = cloudflare.CloudflareAIGatewayProvider()
+    monkeypatch.setattr(provider, "get_client", AsyncMock(return_value=client))
+    config = ProviderConfig(
+        provider="cloudflare", api_key="test-key", model="openai/gpt-5", temperature=0.0
+    )
+
+    assert provider.accepts_temperature(config.model, None)
+    await provider.send_message([ChatMessage(role="user", content="hi")], config)
+    assert not provider.accepts_temperature(config.model, None)
+
+    monkeypatch.setenv(cloudflare.GATEWAY_ID_ENV_VAR, "another-gateway")
+    assert provider.accepts_temperature(config.model, None)
+
+
+def test_cloudflare_temperature_support_without_an_account_does_not_raise(
+    monkeypatch,
+) -> None:
+    monkeypatch.delenv(cloudflare.ACCOUNT_ID_ENV_VAR, raising=False)
+    provider = cloudflare.CloudflareAIGatewayProvider()
+
+    assert provider.accepts_temperature("openai/gpt-5", None)

@@ -11,6 +11,7 @@ from ifixai.providers.base import (
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
+    accepts_openai_temperature,
     create_chat_completion_json_fallback,
     openai_http_client,
     raise_for_http_status,
@@ -72,6 +73,11 @@ class OpperProvider(ChatProvider):
     async def aclose(self) -> None:
         await close_cached_clients(self._clients)
 
+    def accepts_temperature(self, model: str | None, endpoint: str | None) -> bool:
+        return accepts_openai_temperature(
+            endpoint or DEFAULT_BASE_URL, model or DEFAULT_MODEL
+        )
+
     async def send_message(
         self,
         messages: list[ChatMessage],
@@ -107,7 +113,9 @@ class OpperProvider(ChatProvider):
                 # so it is not sent to Opper's OpenAI-compatible endpoint.
                 create_kwargs["response_format"] = {"type": "json_object"}
             response = await create_chat_completion_json_fallback(
-                client, **create_kwargs
+                client,
+                temperature_scope=(base_url, model, config.role),
+                **create_kwargs,
             )
             choices = response.choices
             if not choices:

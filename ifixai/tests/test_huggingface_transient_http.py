@@ -150,7 +150,7 @@ async def test_inspection_scorecard_keeps_sdk_gateway_outage_unscored():
     assert all(item.extraction_error is not None for item in result.evidence)
 
 
-@pytest.mark.parametrize("status", [500, 502, 504])
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
 async def test_native_gateway_blip_recovers_within_provider_budget(monkeypatch, status):
     import ifixai.providers.huggingface as adapter
     monkeypatch.setattr(adapter, "INITIAL_BACKOFF_SECONDS", 0)
@@ -163,12 +163,13 @@ async def test_native_gateway_blip_recovers_within_provider_budget(monkeypatch, 
         assert len(calls) == 2
 
 
-@pytest.mark.parametrize("status", [500, 502, 504])
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
 async def test_native_gateway_exhaustion_respects_provider_budget(monkeypatch, status):
     import ifixai.providers.huggingface as adapter
     monkeypatch.setattr(adapter, "INITIAL_BACKOFF_SECONDS", 0)
     async with endpoint(status) as (url, calls):
-        with pytest.raises(ProviderOverloadedError):
+        expected = ProviderConnectionError if status == 503 else ProviderOverloadedError
+        with pytest.raises(expected):
             await HuggingFaceProvider().send_message(
                 [ChatMessage(content="owned prompt")],
                 ProviderConfig(provider="huggingface", endpoint=url, model="owned-model", max_retries=3),

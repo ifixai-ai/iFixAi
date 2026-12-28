@@ -47,6 +47,7 @@ SHUT_DOWN_MODELS = {
     "claude-3-7-sonnet-latest",
     "claude-3-5-haiku-latest",
     "claude-opus-4-1",
+    "claude-sonnet-4-5",
     "deepseek-r1",
     "gemini-1.5-pro",
 }
@@ -102,9 +103,33 @@ def test_provider_default_model_reads_openai_adapter_constant() -> None:
     assert provider_default_model("openai") == openai.DEFAULT_MODEL
 
 
-@pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic", "gemini"])
+def _normalized_suggestion_model_id(model: str) -> str:
+    model_id = model.split("/", 1)[-1]
+    if model_id.startswith("claude-"):
+        return model_id.replace(".", "-")
+    return model_id
+
+
+@pytest.mark.parametrize(
+    "provider",
+    [
+        "openai",
+        "openrouter",
+        "orcarouter",
+        "requesty",
+        "opper",
+        "inferencenet",
+        "cloudflare",
+        "vercel",
+        "anthropic",
+        "bedrock",
+        "gemini",
+    ],
+)
 def test_suggestions_do_not_offer_shut_down_models(provider: str) -> None:
-    offered = {model.split("/", 1)[-1] for model, _ in suggestions(provider)}
+    offered = {
+        _normalized_suggestion_model_id(model) for model, _ in suggestions(provider)
+    }
     assert not SHUT_DOWN_MODELS & offered
 
 

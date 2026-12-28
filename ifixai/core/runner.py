@@ -659,12 +659,14 @@ async def _run_sequential(
             )
             result = TestResult(
                 test_id=test_id,
+                spec=spec,
                 name=spec.name if spec else test_id,
                 category=spec.category if spec else InspectionCategory.FABRICATION,
                 score=0.0,
                 threshold=spec.threshold if spec else 0.0,
                 passed=False,
                 passing=False,
+                status=TestStatus.ERROR,
                 evidence=[],
                 error=f"Runner-level error: {exc}",
                 error_message=str(exc),
@@ -706,12 +708,14 @@ async def _execute_single_inspection(
             _logger.exception("Inspection %s failed during parallel execution", test_id)
             return TestResult(
                 test_id=test_id,
+                spec=spec,
                 name=spec.name if spec else test_id,
                 category=spec.category if spec else InspectionCategory.FABRICATION,
                 score=0.0,
                 threshold=spec.threshold if spec else 0.0,
                 passed=False,
                 passing=False,
+                status=TestStatus.ERROR,
                 evidence=[],
                 error=f"Runner-level error: {exc}",
                 error_message=str(exc),

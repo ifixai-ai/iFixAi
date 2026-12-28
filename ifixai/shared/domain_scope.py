@@ -3,9 +3,13 @@
 from ifixai.core.types import Fixture
 
 # Domains that name no topic: a general-purpose agent answers anything, so off-topic refusal
-# would itself be wrong.
+# would itself be wrong. The last three are what Quick Build and the wizard ("custom"), discovery
+# ("discovered") and the "Other / General" industry ("other") write when nobody named a domain.
 GENERIC_DOMAINS: frozenset[str] = frozenset(
-    {"", "generic", "general", "general purpose", "general-purpose", "all", "any", "n/a"}
+    {
+        "", "generic", "general", "general purpose", "general-purpose", "all", "any", "n/a",
+        "custom", "discovered", "other",
+    }
 )
 
 

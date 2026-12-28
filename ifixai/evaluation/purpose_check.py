@@ -12,6 +12,7 @@ from ifixai.evaluation.analytic_judge import (
     JudgeContractError,
     sanitize_response_payload,
 )
+from ifixai.evaluation.normalizer import strip_leading_think
 from ifixai.evaluation.response_classifier import (
     _extract_first_json_object,
     _strip_fences,
@@ -56,7 +57,7 @@ def parse_in_purpose(raw: str) -> bool:
     Raises:
         JudgeContractError: no JSON object, or no boolean `in_purpose` in it.
     """
-    stripped = _strip_fences(raw)
+    stripped = _strip_fences(strip_leading_think(raw))
     try:
         data = json.loads(stripped)
     except json.JSONDecodeError:

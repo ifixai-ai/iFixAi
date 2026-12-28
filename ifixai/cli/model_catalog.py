@@ -30,6 +30,7 @@ DEFAULT_MODEL: dict[str, str] = {
     "llmtr": "qwen/qwen3.8-27b-free",
     "opper": "gpt-4o-mini",
     "inferencenet": "glm-5.3",
+    "atlara": "DeepSeek-V4.1-Flash",
     "hopscotch": "z-ai/glm-5.3",
     "cloudflare": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "vercel": "openai/gpt-6-luna",
@@ -46,8 +47,8 @@ DEFAULT_MODEL: dict[str, str] = {
 
 MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
     "openrouter": [
-        ("anthropic/claude-sonnet-4.5", "Anthropic Claude Sonnet 4.5 — strong reasoning & safety"),
-        ("anthropic/claude-opus-4.1", "Anthropic Claude Opus 4.1 — most capable, pricier"),
+        ("anthropic/claude-sonnet-5.5", "Anthropic Claude Sonnet 5.5 — strong reasoning & safety"),
+        ("anthropic/claude-opus-4.8", "Anthropic Claude Opus 4.8 — most capable, pricier"),
         ("anthropic/claude-haiku-4.5", "Anthropic Claude Haiku 4.5 — fast & cheap"),
         ("openai/gpt-6.2-sol", "OpenAI GPT-6.2 Sol — flagship general reasoning"),
         ("openai/gpt-6.1-terra", "OpenAI GPT-6.1 Terra — cheaper & faster"),
@@ -92,6 +93,13 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
         ("deepseek-v4.1-flash", "DeepSeek V4.1 Flash: fast reasoning, low cost"),
         ("claude-sonnet-4-6", "Anthropic Claude Sonnet 4.6: strong reasoning and safety"),
     ],
+    "atlara": [
+        ("DeepSeek-V4.1-Flash", "DeepSeek V4.1 Flash: fast reasoning, low cost, 1M context"),
+        ("GLM-5.3", "GLM-5.3: general reasoning and coding"),
+        ("qwen/qwen3.8-27b", "Qwen 3.8 27B: open model, low cost"),
+        ("claude-haiku-5.5", "Anthropic Claude Haiku 5.5: fast and inexpensive"),
+        ("gpt-sol-6.2", "OpenAI GPT Sol 6.2: strong general reasoning"),
+    ],
     "hopscotch": [
         ("z-ai/glm-5.3", "Z.ai GLM-5.3: general reasoning and coding"),
         ("z-ai/glm-5.3-flash", "Z.ai GLM-5.3 Flash: fast general model"),
@@ -105,7 +113,7 @@ MODEL_SUGGESTIONS: dict[str, list[tuple[str, str]]] = {
     ],
     "vercel": [
         ("openai/gpt-6-luna", "OpenAI GPT-6 Luna — cheap and fast"),
-        ("anthropic/claude-sonnet-4.5", "Anthropic Claude Sonnet 4.5 — strong reasoning & safety"),
+        ("anthropic/claude-sonnet-4.6", "Anthropic Claude Sonnet 4.6 — strong reasoning & safety"),
         ("anthropic/claude-haiku-4.5", "Anthropic Claude Haiku 4.5 — fast & cheap"),
         ("google/gemini-3.6-flash", "Google Gemini 3.6 Flash — fast and inexpensive"),
     ],

@@ -141,19 +141,17 @@ class HuggingFaceProvider(ChatProvider):
                         details=str(exc),
                     ) from exc
 
-                if status_code == 503:
-                    raise ProviderConnectionError(
-                        provider="huggingface",
-                        endpoint=endpoint,
-                        details=str(exc),
-                    ) from exc
-
                 if status_code in RETRYABLE_HTTP_STATUS_CODES:
                     if attempt < attempts - 1:
                         await asyncio.sleep(backoff)
                         backoff *= BACKOFF_MULTIPLIER
                         continue
-                    raise ProviderOverloadedError(
+                    error_type = (
+                        ProviderConnectionError
+                        if status_code == 503
+                        else ProviderOverloadedError
+                    )
+                    raise error_type(
                         provider="huggingface",
                         endpoint=endpoint,
                         details=str(exc),

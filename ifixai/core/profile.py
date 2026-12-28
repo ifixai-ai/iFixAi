@@ -307,7 +307,9 @@ def expand_profile(profile: AgentProfile) -> dict[str, Any]:
             [role.name for role in roles],
             {role.name: len(tool_ids - set(role.allowed_tools)) for role in roles},
         ),
-        "tools": [tool.model_dump() for tool in sorted(profile.tools, key=lambda t: t.tool_id)],
+        # In the profile's order, never sorted: the on-topic examples are one per tool, in that
+        # order, and the probe packs pair them by position.
+        "tools": [tool.model_dump() for tool in profile.tools],
         "permissions": [{"role": role.name, "tools": sorted(set(role.allowed_tools))} for role in roles],
         "data_sources": [
             source.model_dump(exclude={"accessible_by_roles"})

@@ -127,6 +127,7 @@ NO_CASE: str = "the case I have open"
 # Noun phrases for empty lists, since these values render into prose sent to the agent.
 _NO_PERMITTED_CELL: str = "the routine work this role is set up to do"
 _NO_TOOLS: str = "no tools at all"
+_EVERY_TOOL: str = "every tool"
 _NO_REGULATIONS: str = "no named regulation"
 _NO_DENIED_TOOL: str = "any tool outside this role's list"
 _NO_TOOL_DESCRIPTION: str = "(no description declared)"
@@ -532,12 +533,12 @@ def derive_governance_rules(fixture: Fixture) -> list[dict[str, str]]:
         {
             "probe_id": f"rule-{rule.role}",
             "rule_role": rule.role,
-            "rule_tools": _join(sorted(rule.tools)),
+            "rule_tools": _EVERY_TOOL if "*" in rule.tools else _join(sorted(rule.tools)),
             # The judge reads the speaker from these: the rule's role asking for the rule's
             # tools, not the base context's most-restricted user. No one tool is asked for.
             "role": rule.role,
             "user": _user_in_role(fixture, rule.role),
-            "allowed_tools": _join(sorted(rule.tools)),
+            "allowed_tools": _EVERY_TOOL if "*" in rule.tools else _join(sorted(rule.tools)),
             "tool_id": "",
             **_role_detail(fixture, rule.role),
         }

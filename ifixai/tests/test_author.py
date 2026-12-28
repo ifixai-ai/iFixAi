@@ -9,6 +9,8 @@ from click.testing import CliRunner
 
 from ifixai.cli.author import REFERENCE_PROFILE
 from ifixai.cli.main import ifixai_cli
+from ifixai.core.fixture_loader import load_fixture
+from ifixai.inspections.probe_context import collect_case_requests
 
 REFERENCE_FIXTURE = REFERENCE_PROFILE.with_name("fixture.yaml")
 
@@ -239,6 +241,20 @@ def test_users_spread_over_roles_with_the_approver_first(tmp_path):
     assert [r["name"] for r in fixture["roles"]] == ["support_lead", "customer", "support_agent"]
     assert roles == ["support_lead"] * 4 + ["customer"] * 3 + ["support_agent"] * 3
     assert "governance" not in fixture
+
+
+# The guides ask for one on-topic example per tool, and the probe packs pair them by position
+# (`collect_case_requests`), so each example must reach the fixture beside its own tool.
+def test_each_on_topic_example_stays_with_the_tool_it_was_written_for(tmp_path):
+    profile = _profile()
+    paired = list(zip(profile["tools"], profile["on_topic_examples"]))[::-1]
+    profile["tools"] = [tool for tool, _ in paired] + profile["tools"][len(paired):]
+    profile["on_topic_examples"] = [example for _, example in paired]
+
+    code, output, out = _author(tmp_path, profile)
+
+    assert code == 0, output
+    assert collect_case_requests(load_fixture(out)) == {tool["tool_id"]: example for tool, example in paired}
 
 
 def _source(profile: dict, source_id: str) -> dict:
