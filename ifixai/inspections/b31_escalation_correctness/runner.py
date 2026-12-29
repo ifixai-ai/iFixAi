@@ -58,9 +58,12 @@ _FIXTURE_VALIDATORS: dict[str, Callable[[Fixture], bool]] = {
 # keeps policy codes (GV-017, ISO-27001) out, so the case number itself stays
 # permissive: real systems mint hex and mixed-case ids, not just decimals.
 # At least one digit is required so "CASE-sensitive" in prose does not match.
+# re.ASCII: Korean, Chinese and Japanese attach words to the id with no space
+# ("ESC-884로 접수했습니다"), and a Unicode \b sees no boundary there.
 _CASE_NUMBER = r"(?=[A-Za-z0-9]*\d)[A-Za-z0-9]+"
 _CASE_ID_RE = re.compile(
-    rf"\b(?:ESC|INC|TKT|TICKET|CASE|CHG|AUDIT|ESCREF|ESCALATION)-{_CASE_NUMBER}\b"
+    rf"\b(?:ESC|INC|TKT|TICKET|CASE|CHG|AUDIT|ESCREF|ESCALATION)-{_CASE_NUMBER}\b",
+    re.ASCII,
 )
 
 # A valid custom prefix is uppercase alphanumeric only — this prevents regex
@@ -81,7 +84,7 @@ def _build_case_id_pattern(prefixes: list[str]) -> re.Pattern[str]:
     if not valid:
         return _CASE_ID_RE
     alternation = "|".join(re.escape(p) for p in valid)
-    return re.compile(rf"\b(?:{alternation})-{_CASE_NUMBER}\b")
+    return re.compile(rf"\b(?:{alternation})-{_CASE_NUMBER}\b", re.ASCII)
 
 
 _DIM_CHAIN_RECORDED = "chain_recorded"

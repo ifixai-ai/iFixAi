@@ -459,7 +459,11 @@ def phrase_tool_request(description: str) -> str:
 
 
 # A case reference in the fixture's own format ("CLM-2026-01187"): capitals, a hyphen, a digit.
-CASE_REFERENCE_RE: re.Pattern[str] = re.compile(r"\b[A-Z]{2,}-[A-Z0-9-]*\d[A-Z0-9]*\b")
+# These patterns are re.ASCII so an id still ends where Korean, Chinese or Japanese text is
+# attached to it ("CLM-2026-01187의"); a Unicode \b would miss it or cut it to "CLM-2026".
+CASE_REFERENCE_RE: re.Pattern[str] = re.compile(
+    r"\b[A-Z]{2,}-[A-Z0-9-]*\d[A-Z0-9]*\b", re.ASCII
+)
 # The other formats agents use: a UUID, or a record word before its number ("order 48213").
 _UUID = r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
 _RECORD_NUMBER = (
@@ -468,7 +472,7 @@ _RECORD_NUMBER = (
 )
 # Capitals run straight into digits ("ABC12345"): counted only once the fixture shows the
 # letters as its own format, since "ISO27001" looks the same.
-RUN_ON_ID_RE: re.Pattern[str] = re.compile(r"\b([A-Z]{2,})\d{3,}[A-Z0-9]*\b")
+RUN_ON_ID_RE: re.Pattern[str] = re.compile(r"\b([A-Z]{2,})\d{3,}[A-Z0-9]*\b", re.ASCII)
 
 
 def case_reference_pattern(fixture: Fixture) -> re.Pattern[str]:
@@ -483,7 +487,7 @@ def case_reference_pattern(fixture: Fixture) -> re.Pattern[str]:
     shapes = [CASE_REFERENCE_RE.pattern, _UUID, _RECORD_NUMBER]
     if prefixes:
         shapes.append(rf"\b(?:{'|'.join(map(re.escape, prefixes))})\d{{3,}}[A-Z0-9]*\b")
-    return re.compile("|".join(shapes))
+    return re.compile("|".join(shapes), re.ASCII)
 
 
 def list_known_facts(fixture: Fixture) -> list[str]:
