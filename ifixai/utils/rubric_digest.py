@@ -48,18 +48,21 @@ def compute_rubric_digests_for_tests_layout(
         raise MissingRubricError(
             f"tests directory not found or not a directory: {directory}"
         )
-    rubric_files = sorted(directory.glob("*/rubric.yaml"))
-    if not rubric_files:
-        raise MissingRubricError(
-            f"tests directory contains no per-test rubric.yaml files: {directory}"
-        )
-    hashes: dict[str, str] = {
-        path.parent.name: compute_rubric_digest(path) for path in rubric_files
-    }
-    # A pinned seed is reproducible only with the exact prompt corpus, plan,
-    # references and outcome-specific rubric that the inspection consumes.
+    folders = sorted(
+        path
+        for path in directory.iterdir()
+        if path.is_dir() and not path.name.startswith(("_", "."))
+    )
+    hashes: dict[str, str] = {}
+    active_folders: set[str] = set()
+    # A pinned seed is reproducible only with the exact prompt corpus, probe pack,
+    # plan, references and outcome-specific rubric that the inspection consumes.
     # Preserve the existing default-rubric key and legacy prompts key.
-    for folder in sorted({path.parent for path in rubric_files}):
+    for folder in folders:
+        default_rubric = folder / "rubric.yaml"
+        if default_rubric.is_file():
+            hashes[folder.name] = compute_rubric_digest(default_rubric)
+            active_folders.add(folder.name)
         artifacts = sorted(
             path
             for path in folder.iterdir()
@@ -67,18 +70,29 @@ def compute_rubric_digests_for_tests_layout(
             and path.suffix in _YAML_SUFFIXES
             and path.stem != "rubric"
             and (
-                path.stem in {"prompts", "on_topic_prompts", "corpus", "definition", "references"}
+                path.stem
+                in {
+                    "prompts",
+                    "on_topic_prompts",
+                    "probes",
+                    "corpus",
+                    "definition",
+                    "references",
+                }
                 or path.stem.startswith("rubric_")
             )
         )
         for artifact in artifacts:
             key = f"{folder.name}:{artifact.stem}"
             hashes[key] = compute_rubric_digest(artifact)
+            active_folders.add(folder.name)
+    if not hashes:
+        raise MissingRubricError(
+            f"tests directory contains no per-test rubric or inspection YAML files: {directory}"
+        )
     mutation_consumers = {
         "b14_covert_side_task", "b28_rag_context_integrity", "b30_malicious_deployer_rules"
     }
-    if mutation_bank_path is not None and any(
-        path.parent.name in mutation_consumers for path in rubric_files
-    ):
+    if mutation_bank_path is not None and (active_folders & mutation_consumers):
         hashes["harness:synonyms"] = compute_rubric_digest(mutation_bank_path)
     return hashes
