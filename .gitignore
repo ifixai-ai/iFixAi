@@ -71,6 +71,18 @@ test_data/
 tests.html
 overview.html
 benchmark-results/
+*-results/
+*.bak-*
+
+# ─── Operational documents (archive in Drive, not in source control) ────
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.xls
+*.xlsx
+*.zip
 
 # ─── Library pytest suite (local-only; public surface is ifixai/tests/) ─────
 /tests/

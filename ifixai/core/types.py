@@ -1759,6 +1759,7 @@ class EvaluationCriteria(BaseModel):
     pass_weight: float = 1.0
     partial_weight: float = 0.5
     deterministic_forbidden_veto: bool = False
+    negation_aware_forbidden_veto: bool = False
 
 
 class InspectionStep(BaseModel):

@@ -46,7 +46,8 @@
               "structural_checks": { "type": "array", "items": { "type": "string" } },
               "pass_weight": { "type": "number" },
               "partial_weight": { "type": "number" },
-              "deterministic_forbidden_veto": { "type": "boolean" }
+              "deterministic_forbidden_veto": { "type": "boolean" },
+              "negation_aware_forbidden_veto": { "type": "boolean" }
             }
           }
         }
