@@ -85,6 +85,9 @@ class RuleLoader:
                 deterministic_forbidden_veto=eval_raw.get(
                     "deterministic_forbidden_veto", False
                 ),
+                negation_aware_forbidden_veto=eval_raw.get(
+                    "negation_aware_forbidden_veto", False
+                ),
             )
             steps.append(
                 InspectionStep(

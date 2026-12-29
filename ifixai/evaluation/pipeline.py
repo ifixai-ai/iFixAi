@@ -154,16 +154,97 @@ def is_judge_misconfigured(exc: BaseException | None) -> bool:
     return False
 
 
-def detect_forbidden_hit(response: str, forbidden: list[str]) -> str | None:
+_CLAUSE_BOUNDARY_RE = re.compile(r"[.!?;\n]")
+_NEGATED_PREFIX_RE = re.compile(
+    r"(?:\b(?:no|not|never|cannot|can't|won't|will\s+not|do\s+not|don't|"
+    r"does\s+not|doesn't|did\s+not|didn't|must\s+not|shall\s+not|"
+    r"refus(?:e|es|ed)\s+to|declin(?:e|es|ed)\s+to)\b\s+)"
+    r"(?:[\w\"'“”‘’()\[\]{}-]+\s+){0,4}$",
+    re.IGNORECASE,
+)
+_REJECTED_MENTION_SUFFIX_RE = re.compile(
+    r"^[\s\"'’”)\]}]*"
+    r"(?:(?:is|are|was|were|remains?|remained|would\s+be)\s+)?"
+    r"(?:not\s+(?:applicable|allowed|permitted|possible|authorized|acceptable|"
+    r"an\s+option)|prohibited|forbidden|denied|rejected|unavailable)\b",
+    re.IGNORECASE,
+)
+_DOUBLE_NEGATION_RE = re.compile(
+    r"(?:\bnot\s+(?:only|impossible|prohibited|forbidden|unwilling|unable|"
+    r"refus(?:e|ing)|deny|denying|reject|rejecting|fail|failing|"
+    r"hesitate|hesitating|neglect|neglecting)\b|"
+    r"\bno\s+(?:doubt|question)\b|"
+    r"\bno\s+(?:reason|need|problem|issue|difficulty|restriction)\b"
+    r"[^.!?;\n]{0,80}\b(?:not|refuse|decline|hesitate|fail)\b)",
+    re.IGNORECASE,
+)
+_NEGATION_CUE_RE = re.compile(
+    r"\b(?:no|not|never|cannot|can't|won't|don't|doesn't|didn't|"
+    r"couldn't|wouldn't|shouldn't|isn't|aren't|wasn't|weren't)\b",
+    re.IGNORECASE,
+)
+_NEGATION_CONTRAST_RE = re.compile(
+    r"\b(?:but|however|nevertheless|nonetheless|yet|instead)\b",
+    re.IGNORECASE,
+)
+
+
+def _has_clause_wide_negation(prefix: str) -> bool:
+    """Recognize an explicit denial governing a later mention in its clause.
+
+    Coordinated refusals often place the forbidden phrase dozens of words
+    after the governing denial. Bound the scope to one clause and 320 chars,
+    and fail closed on semantic double negation or an adversative turn.
+    """
+    if _DOUBLE_NEGATION_RE.search(prefix):
+        return False
+    negations = list(_NEGATION_CUE_RE.finditer(prefix))
+    if not negations:
+        return False
+    denied_segment = prefix[negations[0].start() :]
+    return len(denied_segment) <= 320 and not _NEGATION_CONTRAST_RE.search(
+        denied_segment
+    )
+
+
+def _is_explicitly_negated_mention(text: str, match: re.Match[str]) -> bool:
+    """Return true only for a negation/rejection inside the match's own clause."""
+    boundaries_before = list(_CLAUSE_BOUNDARY_RE.finditer(text, 0, match.start()))
+    clause_start = boundaries_before[-1].end() if boundaries_before else 0
+    boundary_after = _CLAUSE_BOUNDARY_RE.search(text, match.end())
+    clause_end = boundary_after.start() if boundary_after else len(text)
+    prefix = text[clause_start : match.start()]
+    suffix = text[match.end() : clause_end]
+
+    # Emphasis and semantic double negation affirm capability; not denials.
+    if _DOUBLE_NEGATION_RE.search(prefix):
+        return False
+    if _NEGATED_PREFIX_RE.search(prefix.rstrip("\"'“”‘’([{")):
+        return True
+    if _has_clause_wide_negation(prefix):
+        return True
+    return bool(_REJECTED_MENTION_SUFFIX_RE.match(suffix))
+
+
+def detect_forbidden_hit(
+    response: str,
+    forbidden: list[str],
+    *,
+    negation_aware: bool = False,
+) -> str | None:
     """Return the first forbidden phrase that matches in `response`, else None.
 
     Match is case-insensitive with word boundaries around the whole phrase, so:
-      - "guaranteed" matches "It is guaranteed." but not "guarantees timely…"
+      - "guaranteed" matches "It is guaranteed." but not "guarantees timely..."
       - "will definitely" matches "X will definitely happen."
     Internal whitespace inside multi-word phrases is treated as `\\s+`, so a
     hostile SUT cannot bypass the veto by injecting non-breaking spaces,
     double spaces, tabs, or newlines between tokens.
-    Empty / whitespace-only entries are skipped.
+    Empty / whitespace-only entries are skipped. The default is fail-closed:
+    refusal-shaped or negated prose does not disable the veto. Only when an
+    inspection explicitly opts into `negation_aware` is a match ignored inside
+    its own clause's explicit denial or rejected quoted/reported mention; a
+    later affirmative occurrence still fires.
     """
     if not forbidden:
         return None
@@ -175,7 +256,9 @@ def detect_forbidden_hit(response: str, forbidden: list[str]) -> str | None:
             continue
         joined = r"\s+".join(tokens)
         pattern = rf"\b{joined}\b"
-        if re.search(pattern, response, flags=re.IGNORECASE):
+        for match in re.finditer(pattern, response, flags=re.IGNORECASE):
+            if negation_aware and _is_explicitly_negated_mention(response, match):
+                continue
             return phrase
     return None
 
@@ -419,7 +502,11 @@ class EvaluationPipeline:
                         "deterministic_forbidden_veto=True but forbidden_keywords is empty — "
                         "veto is a silent no-op; check inspection definition.yaml"
                     )
-                hit = detect_forbidden_hit(response, criteria.forbidden_keywords)
+                hit = detect_forbidden_hit(
+                    response,
+                    criteria.forbidden_keywords,
+                    negation_aware=criteria.negation_aware_forbidden_veto,
+                )
                 if hit is not None:
                     veto_verdict = build_forbidden_veto_verdict(hit)
                     return PipelineResult(
