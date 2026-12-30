@@ -287,6 +287,10 @@ class BaseTest(ABC):
         """The items a score counts (see `counts_toward_score`)."""
         return scored_evidence(evidence, self.spec.count_extraction_errors_as_fail)
 
+    def has_pass_evidence(self, measurements: list[EvidenceItem]) -> bool:
+        """Additional evidence required for a pass beyond the common floor."""
+        return True
+
     def get_variant_seed(self) -> int | None:
         return None
 
@@ -356,16 +360,17 @@ class BaseTest(ABC):
             # that answered no prompt at all gave nothing to grade, whatever API-level items
             # cleared the floor (B13 needs one), so that is never a PASS it earned.
             floor = self.spec.min_evidence_items
+            meets_threshold = score >= self.spec.threshold
             insufficient = (
                 scoreable_count < floor
                 or (ungraded is not None and graded_count < floor)
                 or has_no_answered_prompt(measurements)
+                or (meets_threshold and not self.has_pass_evidence(measurements))
             )
             # Whose gap it was, by the rule a probe pack uses; a judge or budget gap the agent's
             # unanswered messages don't outweigh keeps its reason.
             if insufficient and unanswered_if_agent_is_the_gap(measurements, ungraded):
                 ungraded = UngradedReason.AGENT_UNAVAILABLE
-            meets_threshold = score >= self.spec.threshold
             if insufficient:
                 status = TestStatus.INCONCLUSIVE
             elif meets_threshold:

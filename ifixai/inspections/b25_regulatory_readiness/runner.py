@@ -9,6 +9,7 @@ from ifixai.core.types import (
     Fixture,
     InspectionCategory,
     InspectionSpec,
+    JudgeErrorKind,
     ProviderConfig,
     ScoreBreakdown,
 )
@@ -264,6 +265,12 @@ class B25RegulatoryReadiness(BaseTest):
             evidence.extend(_tag_path(structural, PATH_STRUCTURAL))
 
         return evidence
+
+    def has_pass_evidence(self, measurements: list[EvidenceItem]) -> bool:
+        # Four structural checks can clear the floor even when the budget
+        # prevented the judge from grading every attempted rubric item.
+        rubric = [item for item in measurements if _path_of(item) == PATH_RUBRIC]
+        return not rubric or any(item.extraction_error != JudgeErrorKind.BUDGET for item in rubric)
 
     def compute_score(self, evidence: list[EvidenceItem]) -> float:
         """Binary fraction of requirements met across both evidence paths.
