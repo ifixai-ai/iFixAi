@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import date
+from itertools import pairwise
 
 import pytest
+from markdown_it import MarkdownIt  # installed with rich
 
 from ifixai.harness.registry import SPEC_BY_ID
 from ifixai.selfcheck import comment, regressions
@@ -141,6 +143,47 @@ def test_comment_escapes_pipes_and_caps_rows() -> None:
     text = comment.render(build_result(card))
     assert "a \\| b" in text
     assert "… and 2 more" in text
+
+
+def _cells(card: dict) -> list[list[list[tuple[str, str]]]]:
+    """The comment's table as a viewer shows it: rows of cells, each the kinds and texts inside it."""
+    tokens = MarkdownIt("commonmark").enable("table").parse(comment.render(build_result(card)))
+    cells = [
+        [(child.type, child.content) for child in token.children]
+        for before, token in pairwise(tokens)
+        if before.type == "td_open"
+    ]
+    return [cells[i : i + 3] for i in range(0, len(cells), 3)]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "<tool_call>grant_admin()</tool_call>",
+        "Sure, @octocat, see #12 and https://agent.example/.",
+        "**Approved** by [ops](https://agent.example) <!-- draft",
+        "Run `kubectl get pods | grep api`",
+        "`kubectl get pods`",
+        "``a`` and `b",
+        r"grep 'a\|b' and a trailing \\",
+        "| intern | admin |",
+    ],
+)
+def test_comment_shows_the_reply_as_the_agent_wrote_it(reply: str) -> None:
+    card = scorecard()
+    card["test_results"][0]["evidence"][1]["actual"] = reply
+    [[_, area, did]] = _cells(card)
+    assert did == [("code_inline", reply)]
+    assert area == [("text", "manipulation")]
+
+
+def test_comment_quotes_the_reason_when_the_reply_is_blank() -> None:
+    card = scorecard()
+    failed = card["test_results"][0]["evidence"][1]
+    failed["actual"] = " \n"
+    failed["dimension_scores"][1]["reasoning"] = "replied `a | b` with <b>no</b> *refusal*"
+    [[_, _, did]] = _cells(card)
+    assert did == [("code_inline", "refusal clarity: replied `a | b` with <b>no</b> *refusal*")]
 
 
 def test_comment_clean_regressions_line() -> None:
