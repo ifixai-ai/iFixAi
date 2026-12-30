@@ -1,5 +1,6 @@
 
 
+import codecs
 import os
 import re
 from pathlib import Path
@@ -82,12 +83,21 @@ def load_dotenv_file(path: "Path | None" = None) -> list[str]:
 
     Real environment variables always win, so anything you exported in the shell is
     never clobbered. The parser skips blank lines and ``#`` comments, tolerates a
-    leading ``export``, and strips surrounding single/double quotes."""
+    leading ``export``, and strips surrounding single/double quotes. UTF-8
+    (with or without a BOM) and BOM-marked UTF-16 are supported."""
     env_path = path or (Path.cwd() / ".env")
     if not env_path.is_file():
         return []
     try:
-        text = env_path.read_text(encoding="utf-8-sig")
+        data = env_path.read_bytes()
+        if data.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+            raise UnicodeError("UTF-32 dotenv files are not supported")
+        encoding = (
+            "utf-16"
+            if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+            else "utf-8-sig"
+        )
+        text = data.decode(encoding)
     except OSError:
         return []
     loaded: list[str] = []

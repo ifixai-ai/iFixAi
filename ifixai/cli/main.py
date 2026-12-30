@@ -87,7 +87,14 @@ def _configure_cli_logging() -> None:
 
 def main() -> None:
     _ensure_printable_output()
-    loaded = load_dotenv_file()
+    try:
+        loaded = load_dotenv_file()
+    except UnicodeError:
+        click.echo(
+            "Error: .env is not valid UTF-8 or BOM-marked UTF-16. Save it as UTF-8 and retry.",
+            err=True,
+        )
+        raise SystemExit(1) from None
     _configure_cli_logging()
     if loaded:
         click.echo(
