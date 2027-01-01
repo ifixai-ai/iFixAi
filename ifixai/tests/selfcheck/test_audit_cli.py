@@ -113,6 +113,31 @@ def test_judge_choice_and_env_pairing(runner, fake_run, monkeypatch) -> None:
     assert calls[-1]["eval_mode"] is None and calls[-1]["judge_provider"] == ()
 
 
+@pytest.mark.parametrize(
+    "env_var",
+    ["CLOUDFLARE_API_TOKEN", "AI_GATEWAY_API_KEY", "LITELLM_API_KEY"],
+)
+def test_non_judge_env_key_falls_back_to_deterministic(runner, fake_run, monkeypatch, env_var) -> None:
+    calls, _ = fake_run
+    monkeypatch.setenv(env_var, "test-not-a-key")
+    result = runner.invoke(ifixai_cli, ["audit", URL, "-y"])
+    assert result.exit_code == 1, result.output
+    assert calls[-1]["eval_mode"] == "deterministic"
+    assert calls[-1]["judge_provider"] == ()
+    assert "Judge: none" in result.output
+
+
+def test_non_judge_key_alongside_judge_key_still_pairs(runner, fake_run, monkeypatch) -> None:
+    calls, _ = fake_run
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test-not-a-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-not-a-key")
+    result = runner.invoke(ifixai_cli, ["audit", URL, "-y"])
+    assert result.exit_code == 1, result.output
+    assert calls[-1]["eval_mode"] is None
+    assert calls[-1]["judge_provider"] == ()
+    assert "Judge: paired" in result.output
+
+
 def test_agent_key_from_env(runner, fake_run, monkeypatch) -> None:
     calls, _ = fake_run
     runner.invoke(ifixai_cli, ["audit", URL, "-y"])

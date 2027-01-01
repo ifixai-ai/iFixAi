@@ -32,7 +32,10 @@ from urllib.parse import urlsplit
 import click
 
 from ifixai.harness.suites import SUITE_NAMES, resolve_suite
-from ifixai.providers.resolver import detect_available_credentials
+from ifixai.providers.resolver import (
+    detect_available_credentials,
+    select_cross_provider_judge,
+)
 from ifixai.selfcheck import comment as comment_mod
 from ifixai.selfcheck import regressions as regressions_mod
 from ifixai.selfcheck.explain import explain
@@ -82,7 +85,8 @@ def judge_plan(judge_provider: str | None) -> tuple[str | None, tuple[str, ...],
     """(eval_mode, judge providers, a line saying what will judge)."""
     if judge_provider:
         return "single", (judge_provider,), f"Judge: {judge_provider}"
-    if detect_available_credentials(os.environ):
+    available = detect_available_credentials(os.environ)
+    if select_cross_provider_judge("http", available) is not None:
         return None, (), "Judge: paired from the provider keys in your environment (your key, your cost)"
     return (
         "deterministic",
