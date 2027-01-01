@@ -20,6 +20,7 @@ from ifixai.providers.base import (
     raise_if_truncated,
 )
 from ifixai.providers.http import _build_auth_headers, content_flag_refusal
+from ifixai.providers.secrets import scrub_secrets
 
 DEFAULT_ENDPOINT = "http://localhost:8000"
 
@@ -80,7 +81,30 @@ class LangChainProvider(ChatProvider):
                             endpoint=url,
                             details=f"Authentication failed (HTTP {response.status})",
                         )
-                    response.raise_for_status()
+                    if response.status == 429:
+                        body = await response.text()
+                        detail = scrub_secrets(body[:500]).strip() or response.reason or ""
+                        raise ProviderRateLimitError(
+                            provider="langchain",
+                            endpoint=url,
+                            details=f"HTTP 429: {detail}",
+                        )
+                    if response.status in RETRYABLE_HTTP_STATUS_CODES:
+                        body = await response.text()
+                        detail = scrub_secrets(body[:500]).strip() or response.reason or ""
+                        raise ProviderOverloadedError(
+                            provider="langchain",
+                            endpoint=url,
+                            details=f"HTTP {response.status}: {detail}",
+                        )
+                    if response.status >= 400:
+                        body = await response.text()
+                        detail = scrub_secrets(body[:500]).strip() or response.reason or ""
+                        raise ProviderResponseError(
+                            provider="langchain",
+                            endpoint=url,
+                            details=f"HTTP {response.status}: {detail}",
+                        )
                     data = await response.json()
 
                     if not isinstance(data, dict) or "output" not in data or data["output"] is None:
