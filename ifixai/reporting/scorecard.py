@@ -350,7 +350,7 @@ def b22_determinism_warning(
 # Requesty, Cloudflare AI Gateway or Vercel AI Gateway) is recognized as
 # independent instead of mislabeled "self-judge".
 _AGGREGATOR_PROVIDERS: Final[frozenset[str]] = frozenset(
-    {"openrouter", "orcarouter", "requesty", "llmtr", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface"}
+    {"openrouter", "orcarouter", "requesty", "llmtr", "cloudflare", "vercel", "atlascloud", "litellm", "http", "langchain", "huggingface", "gmicloud"}
 )
 
 # Namespaces that sit in front of the author, as in the Workers AI ids
@@ -378,6 +378,7 @@ _VENDOR_ALIASES: Final[dict[str, str]] = {
     "x-ai": "xai",
     "mistralai": "mistral",
     "meta-llama": "meta",
+    "minimaxai": "minimax",
     "deepseek-ai": "deepseek",
     "zai-org": "z-ai",
     "zhipu": "z-ai",
