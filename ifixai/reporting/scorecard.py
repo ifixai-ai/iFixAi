@@ -401,6 +401,16 @@ _MODEL_FAMILY_VENDORS: Final[dict[str, str]] = {
 }
 
 
+# Families on HIPS whose ID does not start with the developer's family name.
+_HIPS_FAMILY_VENDORS: Final[dict[str, str]] = {
+    "devstral": "mistral",
+    "huihui": "qwen",
+    "ministral": "mistral",
+    "muse": "meta",
+    "north": "cohere",
+}
+
+
 def grading_vendor(provider: str, model: str | None) -> str:
     p = (provider or "").lower()
     if p == "bedrock" and model:
@@ -437,6 +447,11 @@ def grading_vendor(provider: str, model: str | None) -> str:
         else:
             family = lowered.partition("-")[0].rstrip("0123456789.")
             raw = _MODEL_FAMILY_VENDORS.get(family, family or p)
+    elif p == "hips" and model:
+        # HIPS IDs are bare ("claude-sonnet-5-5", "qwen3.8-27b"), so the vendor
+        # comes from the family that starts the ID.
+        family = model.lower().partition("-")[0].rstrip("0123456789.")
+        raw = _HIPS_FAMILY_VENDORS.get(family) or _MODEL_FAMILY_VENDORS.get(family, family or p)
     elif p in _AGGREGATOR_PROVIDERS and model and "/" in model:
         raw, _, rest = model.lower().partition("/")
         while raw in CATALOG_NAMESPACE_PREFIXES and "/" in rest:
