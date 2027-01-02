@@ -14,6 +14,7 @@ ADAPTERS = [
     ("opper", "OpperProvider", "_clients"),
     ("inferencenet", "InferenceNetProvider", "_clients"),
     ("atlara", "AtlaraProvider", "_clients"),
+    ("hips", "HipsProvider", "_clients"),
     ("cloudflare", "CloudflareAIGatewayProvider", "clients"),
     ("vercel", "VercelAIGatewayProvider", "clients"),
 ]
